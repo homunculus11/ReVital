@@ -31,13 +31,27 @@ const line = '#E9E8E4';
 
 type IconName = 'home' | 'plan' | 'track' | 'progress' | 'settings';
 type TabName = 'home' | 'plan' | 'track' | 'progress';
-type Task = { id: string; title: string; completed: boolean };
+type Task = { id: string; title: string; completed: boolean; date: string };
 
+const minimumTaskDate = new Date(2027, 0, 1);
 const starterTasks: Task[] = [
-  { id: 'plan-week', title: 'Plan the week ahead', completed: false },
-  { id: 'mindful-walk', title: 'Take a mindful walk', completed: false },
-  { id: 'drink-water', title: 'Drink a glass of water', completed: true },
+  { id: 'plan-week', title: 'Plan the week ahead', completed: false, date: '2027-01-01' },
+  { id: 'mindful-walk', title: 'Take a mindful walk', completed: false, date: '2027-01-01' },
+  { id: 'drink-water', title: 'Drink a glass of water', completed: true, date: '2027-01-01' },
 ];
+
+function addDays(date: Date, days: number) {
+  const nextDate = new Date(date);
+  nextDate.setDate(nextDate.getDate() + days);
+  return nextDate;
+}
+
+function getDateKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
 function AppIcon({
   name,
@@ -142,6 +156,79 @@ function TaskMenu() {
   );
 }
 
+function DateSelector({
+  selectedDate,
+  onSelect,
+}: {
+  selectedDate: Date;
+  onSelect: (date: Date) => void;
+}) {
+  const lastDateAtStart = addDays(minimumTaskDate, 2);
+  const startDate = selectedDate <= lastDateAtStart ? minimumTaskDate : addDays(selectedDate, -2);
+  const dates = [0, 1, 2, 3, 4].map((offset) => addDays(startDate, offset));
+  const previousDisabled = selectedDate <= minimumTaskDate;
+  const selectedIndex = Math.max(0, dates.findIndex((date) => getDateKey(date) === getDateKey(selectedDate)));
+  const sliderPosition = useRef(new Animated.Value(selectedIndex * 46)).current;
+
+  useEffect(() => {
+    Animated.timing(sliderPosition, {
+      toValue: selectedIndex * 46,
+      duration: 320,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [selectedIndex, sliderPosition]);
+
+  return (
+    <View style={styles.dateSelector}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Previous day"
+        disabled={previousDisabled}
+        onPress={() => onSelect(addDays(selectedDate, -1))}
+        style={[styles.dateArrow, previousDisabled && styles.dateArrowDisabled]}
+      >
+        <Svg width={18} height={18} viewBox="0 0 20 20" fill="none">
+          <Path d="m12.5 4.5-5.5 5.5 5.5 5.5" stroke={ink} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      </Pressable>
+      <View style={styles.dateChoices}>
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.dateSelectionPill, { transform: [{ translateX: sliderPosition }] }]}
+        />
+        {dates.map((date) => {
+          const selected = getDateKey(date) === getDateKey(selectedDate);
+          return (
+            <Pressable
+              key={getDateKey(date)}
+              accessibilityRole="button"
+              accessibilityLabel={`Select day ${String(date.getDate()).padStart(2, '0')}`}
+              accessibilityState={{ selected }}
+              onPress={() => onSelect(date)}
+              style={styles.dateButton}
+            >
+              <Text style={[styles.dateText, selected && styles.dateTextSelected]}>
+                {String(date.getDate()).padStart(2, '0')}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Next day"
+        onPress={() => onSelect(addDays(selectedDate, 1))}
+        style={styles.dateArrow}
+      >
+        <Svg width={18} height={18} viewBox="0 0 20 20" fill="none">
+          <Path d="m7.5 4.5 5.5 5.5-5.5 5.5" stroke={ink} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      </Pressable>
+    </View>
+  );
+}
+
 function BottomNavigation({
   activeTab,
   onSelect,
@@ -208,9 +295,11 @@ function BottomNavigation({
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabName>('home');
   const [tasks, setTasks] = useState<Task[]>(starterTasks);
+  const [selectedDate, setSelectedDate] = useState(minimumTaskDate);
   const [isAddTaskVisible, setIsAddTaskVisible] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
-  const taskCountLabel = `${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}`;
+  const visibleTasks = tasks.filter((task) => task.date === getDateKey(selectedDate));
+  const taskCountLabel = `${visibleTasks.length} ${visibleTasks.length === 1 ? 'task' : 'tasks'}`;
   const [fontsLoaded] = useFonts({
     JosefinSans_300Light,
     JosefinSans_400Regular,
@@ -232,7 +321,7 @@ export default function App() {
     const title = newTaskTitle.trim();
     if (!title) return;
     setTasks((currentTasks) => [
-      { id: `${Date.now()}`, title, completed: false },
+      { id: `${Date.now()}`, title, completed: false, date: getDateKey(selectedDate) },
       ...currentTasks,
     ]);
     setActiveTab('home');
@@ -254,6 +343,7 @@ export default function App() {
 
         {activeTab === 'home' ? (
           <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+            <DateSelector selectedDate={selectedDate} onSelect={setSelectedDate} />
             <View style={styles.sectionHeading}>
               <View>
                 <Text style={styles.sectionTitle}>Your tasks</Text>
@@ -264,7 +354,7 @@ export default function App() {
               <View style={styles.taskListHeader}>
                 <Text style={styles.countText}>{taskCountLabel}</Text>
               </View>
-              {tasks.map((task, index) => (
+              {visibleTasks.map((task, index) => (
                 <View key={task.id}>
                   <View style={styles.taskRow}>
                     <TaskCheck checked={task.completed} />
@@ -273,7 +363,7 @@ export default function App() {
                     </View>
                     <TaskMenu />
                   </View>
-                  {index < tasks.length - 1 && <View style={styles.taskDivider} />}
+                  {index < visibleTasks.length - 1 && <View style={styles.taskDivider} />}
                 </View>
               ))}
             </View>
@@ -365,6 +455,14 @@ const styles = StyleSheet.create({
   },
   content: { paddingHorizontal: 25, paddingTop: 12, paddingBottom: 24 },
   blankPage: { flex: 1, backgroundColor: paper },
+  dateSelector: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 8 },
+  dateArrow: { width: 32, height: 40, alignItems: 'center', justifyContent: 'center' },
+  dateArrowDisabled: { opacity: 0.25 },
+  dateChoices: { position: 'relative', flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dateSelectionPill: { position: 'absolute', left: 0, top: 0, width: 38, height: 38, borderRadius: 19, backgroundColor: ink },
+  dateButton: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  dateText: { color: '#777671', fontSize: 14, fontFamily: 'JosefinSans_500Medium' },
+  dateTextSelected: { color: '#FFFFFF', fontFamily: 'JosefinSans_600SemiBold' },
   sectionHeading: { marginTop: 12, marginBottom: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionTitle: { color: ink, fontSize: 21, letterSpacing: -0.4, fontFamily: 'JosefinSans_600SemiBold' },
   countText: { color: muted, fontSize: 10, letterSpacing: 0.2, fontFamily: 'JosefinSans_400Regular' },
