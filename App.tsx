@@ -1,5 +1,5 @@
 import { useFonts } from 'expo-font';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   JosefinSans_300Light,
   JosefinSans_400Regular,
@@ -12,7 +12,9 @@ import {
   Easing,
   KeyboardAvoidingView,
   Modal,
-  PanResponder,
+  FlatList,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Platform,
   Pressable,
   ScrollView,
@@ -157,155 +159,90 @@ function TaskMenu({ onPress, buttonRef }: { onPress: () => void; buttonRef?: (in
   );
 }
 
-function DateSelector({
-  selectedDate,
-  onSelect,
-}: {
-  selectedDate: Date;
-  onSelect: (date: Date) => void;
-}) {
-  const lastDateAtStart = addDays(minimumTaskDate, 2);
-  const startDate = selectedDate <= lastDateAtStart ? minimumTaskDate : addDays(selectedDate, -2);
-  const dates = [0, 1, 2, 3, 4].map((offset) => addDays(startDate, offset));
-  const previousDisabled = selectedDate <= minimumTaskDate;
-  const selectedIndex = Math.max(0, dates.findIndex((date) => getDateKey(date) === getDateKey(selectedDate)));
-  const sliderPosition = useRef(new Animated.Value(selectedIndex * 46)).current;
-  const dateDragOffset = useRef(new Animated.Value(0)).current;
-  const dateScaleValues = useRef(new Map<string, Animated.Value>());
-  const dateScaleForIndex = (index: number) => {
-    const distance = Math.abs(index - selectedIndex);
-    const targetScale = distance === 0 ? 1.16 : distance === 1 ? 1.06 : 0.9;
-    const key = getDateKey(dates[index]);
-    let scale = dateScaleValues.current.get(key);
-    if (!scale) {
-      scale = new Animated.Value(targetScale);
-      dateScaleValues.current.set(key, scale);
-    }
-    return scale;
+const dayPitch = 46;
+const wheelPadding = 2 * dayPitch;
+
+function DateSelector({ selectedDate, onSelect }: { selectedDate: Date; onSelect: (date: Date) => void }) {
+  const initialDay = useRef(Math.round((Date.UTC(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate())
+    - Date.UTC(2027, 0, 1)) / 86400000)).current;
+  const wheel = useRef<FlatList<number>>(null);
+  const offset = useRef(new Animated.Value(initialDay * dayPitch)).current;
+  const activeDay = useRef(initialDay);
+  const [dayCount, setDayCount] = useState(initialDay + 366);
+  const days = useMemo(() => Array.from({ length: dayCount }, (_, i) => i), [dayCount]);
+  const followScroll = useMemo(() => Animated.event([{ nativeEvent: { contentOffset: { x: offset } } }], {
+    useNativeDriver: true,
+    listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const day = Math.max(0, Math.round(event.nativeEvent.contentOffset.x / dayPitch));
+      if (day !== activeDay.current) {
+        activeDay.current = day;
+        onSelect(addDays(minimumTaskDate, day));
+      }
+    },
+  }), [offset, onSelect]);
+
+  const goTo = (day: number) => {
+    wheel.current?.scrollToOffset({ offset: Math.max(0, day) * dayPitch, animated: true });
   };
-  const gestureState = useRef({ selectedDate, onSelect });
-  gestureState.current = { selectedDate, onSelect };
-  const datePanResponder = useRef<ReturnType<typeof PanResponder.create> | null>(null);
-  if (!datePanResponder.current) {
-    datePanResponder.current = PanResponder.create({
-      onMoveShouldSetPanResponder: (_event, gesture) =>
-        Math.abs(gesture.dx) > 10 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.2,
-      onPanResponderGrant: () => {
-        dateDragOffset.stopAnimation();
-        dateDragOffset.setValue(0);
-      },
-      onPanResponderMove: (_event, gesture) => {
-        dateDragOffset.setValue(Math.max(-230, Math.min(230, gesture.dx)));
-      },
-      onPanResponderRelease: (_event, gesture) => {
-        if (Math.abs(gesture.dx) < 12) {
-          Animated.spring(dateDragOffset, { toValue: 0, useNativeDriver: true, speed: 22, bounciness: 5 }).start();
-          return;
-        }
-        const distanceSteps = Math.round(Math.abs(gesture.dx) / 42);
-        const speedSteps = Math.floor(Math.abs(gesture.vx) * 1.5);
-        const steps = Math.min(31, Math.max(1, distanceSteps + speedSteps));
-        const direction = gesture.dx < 0 ? 1 : -1;
-        const nextDate = addDays(gestureState.current.selectedDate, direction * steps);
-        const boundedDate = nextDate < minimumTaskDate ? minimumTaskDate : nextDate;
-        const previousDate = gestureState.current.selectedDate;
-        const actualSteps = Math.round((Date.UTC(boundedDate.getFullYear(), boundedDate.getMonth(), boundedDate.getDate())
-          - Date.UTC(previousDate.getFullYear(), previousDate.getMonth(), previousDate.getDate())) / 86400000);
-        Animated.timing(dateDragOffset, {
-          toValue: Math.max(-230, Math.min(230, -actualSteps * 46)),
-          duration: 180,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }).start(({ finished }) => {
-          if (!finished || actualSteps === 0) {
-            dateDragOffset.setValue(0);
-            return;
-          }
-          gestureState.current.onSelect(boundedDate);
-          requestAnimationFrame(() => dateDragOffset.setValue(0));
-        });
-      },
-      onPanResponderTerminate: () => {
-        Animated.spring(dateDragOffset, { toValue: 0, useNativeDriver: true, speed: 22, bounciness: 5 }).start();
-      },
-    });
-  }
-
-  useEffect(() => {
-    Animated.timing(sliderPosition, {
-      toValue: selectedIndex * 46,
-      duration: 320,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-  }, [selectedIndex, sliderPosition]);
-
-  useEffect(() => {
-    Animated.parallel(dates.map((date, index) => {
-      const scale = dateScaleForIndex(index);
-      const distance = Math.abs(index - selectedIndex);
-      return Animated.spring(scale, {
-        toValue: distance === 0 ? 1.16 : distance === 1 ? 1.06 : 0.9,
-        useNativeDriver: true,
-        speed: 18,
-        bounciness: 4,
-      });
-    })).start();
-    const currentKeys = new Set(dates.map(getDateKey));
-    for (const key of dateScaleValues.current.keys()) {
-      if (!currentKeys.has(key)) dateScaleValues.current.delete(key);
-    }
-  }, [selectedIndex, startDate.getTime()]);
+  const arrow = (direction: number) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={direction < 0 ? 'Previous day' : 'Next day'}
+      disabled={direction < 0 && activeDay.current === 0}
+      style={[styles.dateArrow, direction < 0 && activeDay.current === 0 && styles.dateArrowDisabled]}
+      onPress={() => goTo(activeDay.current + direction)}>
+      <Svg width={18} height={18} viewBox="0 0 20 20" fill="none">
+        <Path d={direction < 0 ? 'm12.5 4.5-5.5 5.5 5.5 5.5' : 'm7.5 4.5 5.5 5.5-5.5 5.5'}
+          stroke={ink} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
+    </Pressable>
+  );
 
   return (
     <View style={styles.dateSelector}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Previous day"
-        disabled={previousDisabled}
-        onPress={() => onSelect(addDays(selectedDate, -1))}
-        style={[styles.dateArrow, previousDisabled && styles.dateArrowDisabled]}
-      >
-        <Svg width={18} height={18} viewBox="0 0 20 20" fill="none">
-          <Path d="m12.5 4.5-5.5 5.5 5.5 5.5" stroke={ink} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </Svg>
-      </Pressable>
-      <View style={styles.dateChoices} {...datePanResponder.current!.panHandlers}>
-        <Animated.View style={[styles.dateTrack, { transform: [{ translateX: dateDragOffset }] }]}>
-          <Animated.View
-            pointerEvents="none"
-            style={[styles.dateSelectionPill, { transform: [{ translateX: sliderPosition }] }]}
-          />
-          {dates.map((date, index) => {
-            const selected = getDateKey(date) === getDateKey(selectedDate);
-            const dateScale = dateScaleForIndex(index);
+      {arrow(-1)}
+      <View style={{ width: dayPitch * 5, height: 38 }}>
+        <Animated.FlatList
+          ref={wheel} horizontal data={days} showsHorizontalScrollIndicator={false}
+          initialScrollIndex={initialDay || undefined}
+          getItemLayout={(_, index) => ({ index, length: dayPitch, offset: index * dayPitch })}
+          keyExtractor={(day) => String(day)}
+          contentContainerStyle={{ paddingHorizontal: wheelPadding }}
+          snapToInterval={dayPitch} decelerationRate="fast" bounces={false}
+          scrollEventThrottle={16}
+          onEndReachedThreshold={3} onEndReached={() => setDayCount(count => count + 366)}
+          onScroll={followScroll}
+          renderItem={({ item: day }) => {
+            const date = addDays(minimumTaskDate, day);
+            const center = day * dayPitch;
+            const focus = offset.interpolate({
+              inputRange: [center - dayPitch, center, center + dayPitch],
+              outputRange: [0, 1, 0], extrapolate: 'clamp',
+            });
+            const scale = offset.interpolate({
+              inputRange: [-2, -1, 0, 1, 2].map(distance => center + distance * dayPitch),
+              outputRange: [0.9, 1.06, 1.16, 1.06, 0.9], extrapolate: 'clamp',
+            });
+            const color = offset.interpolate({
+              inputRange: [center - dayPitch * 0.65, center, center + dayPitch * 0.65],
+              outputRange: ['#777671', '#FFFFFF', '#777671'], extrapolate: 'clamp',
+            });
             return (
-              <Pressable
-                key={getDateKey(date)}
-                accessibilityRole="button"
-                accessibilityLabel={`Select day ${String(date.getDate()).padStart(2, '0')}`}
-                accessibilityState={{ selected }}
-                onPress={() => onSelect(date)}
-                style={styles.dateButton}
-              >
-                <Animated.Text style={[styles.dateText, selected && styles.dateTextSelected, { transform: [{ scale: dateScale }] }]}>
+              <Pressable accessibilityRole="button" accessibilityLabel={date.toDateString()}
+                accessibilityState={{ selected: day === activeDay.current }} onPress={() => goTo(day)}
+                style={[styles.dateButton, { width: dayPitch }]}>
+                <Animated.View pointerEvents="none" style={[styles.dateSelectionPill, {
+                  left: (dayPitch - 38) / 2,
+                  opacity: focus,
+                  transform: [{ scale: focus.interpolate({ inputRange: [0, 1], outputRange: [0.72, 1] }) }],
+                }]} />
+                <Animated.Text style={[styles.dateText, { color, transform: [{ scale }] }]}>
                   {String(date.getDate()).padStart(2, '0')}
                 </Animated.Text>
               </Pressable>
             );
-          })}
-        </Animated.View>
+          }}
+        />
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Next day"
-        onPress={() => onSelect(addDays(selectedDate, 1))}
-        style={styles.dateArrow}
-      >
-        <Svg width={18} height={18} viewBox="0 0 20 20" fill="none">
-          <Path d="m7.5 4.5 5.5 5.5-5.5 5.5" stroke={ink} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </Svg>
-      </Pressable>
+      {arrow(1)}
     </View>
   );
 }
