@@ -1,16 +1,18 @@
 # ReVital
 
-ReVital is a personal productivity app prototype for Android, built with React Native and Expo. Version **0.1.0** is a UI-only prototype: it has one home screen and no working task, settings, navigation, or tracking behavior yet.
+ReVital is a personal productivity app prototype for Android, built with React Native and Expo. Version **0.1.1** adds a working in-memory task creation flow and animated bottom navigation to the visual prototype.
 
-## 0.1.0 home screen
+## 0.1.1 prototype
 
 - Premium black, white, and neutral gray palette
 - Josefin Sans typography
-- ReVital brand mark and settings icon in the top bar
-- Visual task entry area and sample task cards
-- Custom bottom navigation icons for Home, Plan, Track, and Progress
+- ReVital name and settings icon in the top bar
+- Add tasks from the centered plus button; new tasks appear at the top of Home
+- Task count is derived from the displayed task list
+- Animated bottom navigation for Home, Plan, Track, and Progress
+- Plan, Track, and Progress are blank placeholder pages
 
-The additional bottom bar destinations are visual placeholders. Only the Home screen is included.
+Tasks are held in memory and reset when the app restarts. Settings, tracking, reminders, and task editing are not implemented yet.
 
 ## Stack
 

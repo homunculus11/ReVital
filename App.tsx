@@ -10,11 +10,15 @@ import {
 import {
   Animated,
   Easing,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   Pressable,
   ScrollView,
   StatusBar,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,7 +31,9 @@ const line = '#E9E8E4';
 
 type IconName = 'home' | 'plan' | 'track' | 'progress' | 'settings';
 type TabName = 'home' | 'plan' | 'track' | 'progress';
-const sampleTasks = [
+type Task = { id: string; title: string; completed: boolean };
+
+const starterTasks: Task[] = [
   { id: 'plan-week', title: 'Plan the week ahead', completed: false },
   { id: 'mindful-walk', title: 'Take a mindful walk', completed: false },
   { id: 'drink-water', title: 'Drink a glass of water', completed: true },
@@ -109,13 +115,18 @@ function TaskCheck({ checked = false }: { checked?: boolean }) {
   );
 }
 
-function AddTaskButton() {
+function AddTaskButton({ onPress }: { onPress: () => void }) {
   return (
-    <View style={styles.addTaskButton}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Add task"
+      onPress={onPress}
+      style={styles.addTaskButton}
+    >
       <Svg width={34} height={34} viewBox="0 0 30 30" fill="none">
         <Path d="M15 6.5v17M6.5 15h17" stroke="#FFFFFF" strokeWidth="2.15" strokeLinecap="round" />
       </Svg>
-    </View>
+    </Pressable>
   );
 }
 
@@ -134,9 +145,11 @@ function TaskMenu() {
 function BottomNavigation({
   activeTab,
   onSelect,
+  onAddTask,
 }: {
   activeTab: TabName;
   onSelect: (tab: TabName) => void;
+  onAddTask: () => void;
 }) {
   const items: { name: TabName; label: string }[] = [
     { name: 'home', label: 'Home' },
@@ -181,7 +194,7 @@ function BottomNavigation({
     <View style={styles.bottomNav}>
       {items.slice(0, 2).map(renderItem)}
       <View style={styles.addTaskSlot}>
-        <AddTaskButton />
+        <AddTaskButton onPress={onAddTask} />
       </View>
       {items.slice(2).map(renderItem)}
       <Animated.View
@@ -194,7 +207,10 @@ function BottomNavigation({
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabName>('home');
-  const taskCountLabel = `${sampleTasks.length} ${sampleTasks.length === 1 ? 'task' : 'tasks'}`;
+  const [tasks, setTasks] = useState<Task[]>(starterTasks);
+  const [isAddTaskVisible, setIsAddTaskVisible] = useState(false);
+  const [newTaskTitle, setNewTaskTitle] = useState('');
+  const taskCountLabel = `${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}`;
   const [fontsLoaded] = useFonts({
     JosefinSans_300Light,
     JosefinSans_400Regular,
@@ -206,6 +222,22 @@ export default function App() {
   if (!fontsLoaded) {
     return <View style={styles.loadingScreen} />;
   }
+
+  const closeAddTask = () => {
+    setIsAddTaskVisible(false);
+    setNewTaskTitle('');
+  };
+
+  const addTask = () => {
+    const title = newTaskTitle.trim();
+    if (!title) return;
+    setTasks((currentTasks) => [
+      { id: `${Date.now()}`, title, completed: false },
+      ...currentTasks,
+    ]);
+    setActiveTab('home');
+    closeAddTask();
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -232,7 +264,7 @@ export default function App() {
               <View style={styles.taskListHeader}>
                 <Text style={styles.countText}>{taskCountLabel}</Text>
               </View>
-              {sampleTasks.map((task, index) => (
+              {tasks.map((task, index) => (
                 <View key={task.id}>
                   <View style={styles.taskRow}>
                     <TaskCheck checked={task.completed} />
@@ -241,7 +273,7 @@ export default function App() {
                     </View>
                     <TaskMenu />
                   </View>
-                  {index < sampleTasks.length - 1 && <View style={styles.taskDivider} />}
+                  {index < tasks.length - 1 && <View style={styles.taskDivider} />}
                 </View>
               ))}
             </View>
@@ -249,7 +281,62 @@ export default function App() {
         ) : (
           <View style={styles.blankPage} />
         )}
-        <BottomNavigation activeTab={activeTab} onSelect={setActiveTab} />
+        <BottomNavigation
+          activeTab={activeTab}
+          onSelect={setActiveTab}
+          onAddTask={() => setIsAddTaskVisible(true)}
+        />
+        <Modal
+          transparent
+          visible={isAddTaskVisible}
+          animationType="slide"
+          onRequestClose={closeAddTask}
+        >
+          <KeyboardAvoidingView
+            style={styles.modalRoot}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          >
+            <View style={styles.modalBackdrop}>
+              <Pressable style={StyleSheet.absoluteFill} onPress={closeAddTask} />
+              <View style={styles.modalCard}>
+                <View style={styles.modalHeader}>
+                  <Text style={styles.modalTitle}>New task</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Close"
+                    onPress={closeAddTask}
+                    style={styles.modalClose}
+                  >
+                    <Text style={styles.modalCloseText}>×</Text>
+                  </Pressable>
+                </View>
+                <TextInput
+                  autoFocus
+                  value={newTaskTitle}
+                  onChangeText={setNewTaskTitle}
+                  onSubmitEditing={addTask}
+                  returnKeyType="done"
+                  placeholder="Enter a task..."
+                  placeholderTextColor="#A5A49F"
+                  style={styles.taskInput}
+                />
+                <View style={styles.modalActions}>
+                  <Pressable onPress={closeAddTask} style={styles.cancelButton}>
+                    <Text style={styles.cancelButtonText}>Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={!newTaskTitle.trim()}
+                    onPress={addTask}
+                    style={[styles.saveTaskButton, !newTaskTitle.trim() && styles.saveTaskButtonDisabled]}
+                  >
+                    <Text style={styles.saveTaskButtonText}>Add task</Text>
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
       </View>
     </SafeAreaView>
   );
@@ -322,4 +409,35 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: ink,
   },
+  modalRoot: { flex: 1, justifyContent: 'flex-end' },
+  modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(23, 23, 23, 0.32)' },
+  modalCard: {
+    backgroundColor: paper,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 24,
+    paddingTop: 22,
+    paddingBottom: 30,
+  },
+  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
+  modalTitle: { color: ink, fontSize: 21, fontFamily: 'JosefinSans_600SemiBold' },
+  modalClose: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  modalCloseText: { color: '#777671', fontSize: 27, lineHeight: 30, fontFamily: 'JosefinSans_300Light' },
+  taskInput: {
+    minHeight: 52,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E7E6E1',
+    borderRadius: 14,
+    paddingHorizontal: 15,
+    color: ink,
+    fontSize: 14,
+    fontFamily: 'JosefinSans_400Regular',
+  },
+  modalActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10, marginTop: 16 },
+  cancelButton: { minHeight: 46, paddingHorizontal: 15, alignItems: 'center', justifyContent: 'center' },
+  cancelButtonText: { color: '#777671', fontSize: 13, fontFamily: 'JosefinSans_500Medium' },
+  saveTaskButton: { minHeight: 46, minWidth: 112, paddingHorizontal: 18, borderRadius: 14, backgroundColor: ink, alignItems: 'center', justifyContent: 'center' },
+  saveTaskButtonDisabled: { opacity: 0.45 },
+  saveTaskButtonText: { color: '#FFFFFF', fontSize: 13, fontFamily: 'JosefinSans_600SemiBold' },
 });
