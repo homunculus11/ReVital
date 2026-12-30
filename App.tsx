@@ -98,12 +98,11 @@ function TaskCheck({ checked = false }: { checked?: boolean }) {
   );
 }
 
-function AddTaskIcon() {
+function AddTaskButton() {
   return (
-    <View style={styles.addIcon}>
-      <Svg width={31} height={31} viewBox="0 0 32 32" fill="none">
-        <Circle cx="16" cy="16" r="13" stroke={ink} strokeWidth="1.3" />
-        <Path d="M16 10.5v11M10.5 16h11" stroke={ink} strokeWidth="1.45" strokeLinecap="round" />
+    <View style={styles.addTaskButton}>
+      <Svg width={29} height={29} viewBox="0 0 30 30" fill="none">
+        <Path d="M15 7.5v15M7.5 15h15" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
       </Svg>
     </View>
   );
@@ -131,7 +130,14 @@ function BottomNavigation() {
 
   return (
     <View style={styles.bottomNav}>
-      {items.map((item) => (
+      {items.slice(0, 2).map((item) => (
+        <View key={item.name} style={styles.navItem}>
+          <AppIcon name={item.name} active={item.active} size={21} />
+          <Text style={[styles.navLabel, item.active && styles.navLabelActive]}>{item.label}</Text>
+        </View>
+      ))}
+      <AddTaskButton />
+      {items.slice(2).map((item) => (
         <View key={item.name} style={styles.navItem}>
           <AppIcon name={item.name} active={item.active} size={21} />
           <Text style={[styles.navLabel, item.active && styles.navLabelActive]}>{item.label}</Text>
@@ -173,11 +179,6 @@ export default function App() {
               <Text style={styles.sectionTitle}>Your tasks</Text>
             </View>
             <View style={styles.countPill}><Text style={styles.countText}>03</Text></View>
-          </View>
-
-          <View style={styles.addTaskCard}>
-            <AddTaskIcon />
-            <Text style={styles.addTaskPlaceholder}>Enter a new task...</Text>
           </View>
 
           <View style={styles.taskList}>
@@ -237,18 +238,15 @@ const styles = StyleSheet.create({
   sectionTitle: { color: ink, fontSize: 21, letterSpacing: -0.4, fontFamily: 'JosefinSans_600SemiBold' },
   countPill: { minWidth: 32, height: 28, alignItems: 'center', justifyContent: 'center' },
   countText: { color: '#777671', fontSize: 12, letterSpacing: 0.7, fontFamily: 'JosefinSans_600SemiBold' },
-  addTaskCard: {
-    height: 58,
-    borderWidth: 1,
-    borderColor: '#E7E6E1',
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-    flexDirection: 'row',
+  addTaskButton: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: ink,
     alignItems: 'center',
-    paddingHorizontal: 11,
+    justifyContent: 'center',
+    elevation: 3,
   },
-  addIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  addTaskPlaceholder: { flex: 1, color: '#A5A49F', fontSize: 12, fontFamily: 'JosefinSans_300Light', marginLeft: 11 },
   taskList: { backgroundColor: '#FFFFFF', borderRadius: 18, marginTop: 12, paddingHorizontal: 15, borderWidth: 1, borderColor: '#EEEDE9' },
   taskRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center' },
   taskCopy: { flex: 1, marginLeft: 12 },
@@ -257,9 +255,9 @@ const styles = StyleSheet.create({
   taskMore: { width: 24, height: 32, alignItems: 'center', justifyContent: 'center' },
   taskDivider: { height: 1, backgroundColor: '#F0EFEC', marginLeft: 31 },
   bottomNav: {
-    height: 72,
-    paddingHorizontal: 18,
-    paddingTop: 10,
+    height: 78,
+    paddingHorizontal: 12,
+    paddingTop: 6,
     paddingBottom: 6,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
@@ -268,7 +266,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-around',
   },
-  navItem: { width: 68, height: 53, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  navItem: { width: 58, height: 55, alignItems: 'center', justifyContent: 'center', gap: 4 },
   navLabel: { color: '#969590', fontSize: 9, letterSpacing: 0.2, fontFamily: 'JosefinSans_400Regular' },
   navLabelActive: { color: ink, fontFamily: 'JosefinSans_600SemiBold' },
 });
