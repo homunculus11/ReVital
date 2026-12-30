@@ -12,6 +12,7 @@ import {
   Easing,
   KeyboardAvoidingView,
   Modal,
+  PanResponder,
   Platform,
   Pressable,
   ScrollView,
@@ -169,6 +170,66 @@ function DateSelector({
   const previousDisabled = selectedDate <= minimumTaskDate;
   const selectedIndex = Math.max(0, dates.findIndex((date) => getDateKey(date) === getDateKey(selectedDate)));
   const sliderPosition = useRef(new Animated.Value(selectedIndex * 46)).current;
+  const dateDragOffset = useRef(new Animated.Value(0)).current;
+  const dateScaleValues = useRef(new Map<string, Animated.Value>());
+  const dateScaleForIndex = (index: number) => {
+    const distance = Math.abs(index - selectedIndex);
+    const targetScale = distance === 0 ? 1.16 : distance === 1 ? 1.06 : 0.9;
+    const key = getDateKey(dates[index]);
+    let scale = dateScaleValues.current.get(key);
+    if (!scale) {
+      scale = new Animated.Value(targetScale);
+      dateScaleValues.current.set(key, scale);
+    }
+    return scale;
+  };
+  const gestureState = useRef({ selectedDate, onSelect });
+  gestureState.current = { selectedDate, onSelect };
+  const datePanResponder = useRef<ReturnType<typeof PanResponder.create> | null>(null);
+  if (!datePanResponder.current) {
+    datePanResponder.current = PanResponder.create({
+      onMoveShouldSetPanResponder: (_event, gesture) =>
+        Math.abs(gesture.dx) > 10 && Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.2,
+      onPanResponderGrant: () => {
+        dateDragOffset.stopAnimation();
+        dateDragOffset.setValue(0);
+      },
+      onPanResponderMove: (_event, gesture) => {
+        dateDragOffset.setValue(Math.max(-230, Math.min(230, gesture.dx)));
+      },
+      onPanResponderRelease: (_event, gesture) => {
+        if (Math.abs(gesture.dx) < 12) {
+          Animated.spring(dateDragOffset, { toValue: 0, useNativeDriver: true, speed: 22, bounciness: 5 }).start();
+          return;
+        }
+        const distanceSteps = Math.round(Math.abs(gesture.dx) / 42);
+        const speedSteps = Math.floor(Math.abs(gesture.vx) * 1.5);
+        const steps = Math.min(31, Math.max(1, distanceSteps + speedSteps));
+        const direction = gesture.dx < 0 ? 1 : -1;
+        const nextDate = addDays(gestureState.current.selectedDate, direction * steps);
+        const boundedDate = nextDate < minimumTaskDate ? minimumTaskDate : nextDate;
+        const previousDate = gestureState.current.selectedDate;
+        const actualSteps = Math.round((Date.UTC(boundedDate.getFullYear(), boundedDate.getMonth(), boundedDate.getDate())
+          - Date.UTC(previousDate.getFullYear(), previousDate.getMonth(), previousDate.getDate())) / 86400000);
+        Animated.timing(dateDragOffset, {
+          toValue: Math.max(-230, Math.min(230, -actualSteps * 46)),
+          duration: 180,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }).start(({ finished }) => {
+          if (!finished || actualSteps === 0) {
+            dateDragOffset.setValue(0);
+            return;
+          }
+          gestureState.current.onSelect(boundedDate);
+          requestAnimationFrame(() => dateDragOffset.setValue(0));
+        });
+      },
+      onPanResponderTerminate: () => {
+        Animated.spring(dateDragOffset, { toValue: 0, useNativeDriver: true, speed: 22, bounciness: 5 }).start();
+      },
+    });
+  }
 
   useEffect(() => {
     Animated.timing(sliderPosition, {
@@ -178,6 +239,23 @@ function DateSelector({
       useNativeDriver: true,
     }).start();
   }, [selectedIndex, sliderPosition]);
+
+  useEffect(() => {
+    Animated.parallel(dates.map((date, index) => {
+      const scale = dateScaleForIndex(index);
+      const distance = Math.abs(index - selectedIndex);
+      return Animated.spring(scale, {
+        toValue: distance === 0 ? 1.16 : distance === 1 ? 1.06 : 0.9,
+        useNativeDriver: true,
+        speed: 18,
+        bounciness: 4,
+      });
+    })).start();
+    const currentKeys = new Set(dates.map(getDateKey));
+    for (const key of dateScaleValues.current.keys()) {
+      if (!currentKeys.has(key)) dateScaleValues.current.delete(key);
+    }
+  }, [selectedIndex, startDate.getTime()]);
 
   return (
     <View style={styles.dateSelector}>
@@ -192,28 +270,31 @@ function DateSelector({
           <Path d="m12.5 4.5-5.5 5.5 5.5 5.5" stroke={ink} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
       </Pressable>
-      <View style={styles.dateChoices}>
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.dateSelectionPill, { transform: [{ translateX: sliderPosition }] }]}
-        />
-        {dates.map((date) => {
-          const selected = getDateKey(date) === getDateKey(selectedDate);
-          return (
-            <Pressable
-              key={getDateKey(date)}
-              accessibilityRole="button"
-              accessibilityLabel={`Select day ${String(date.getDate()).padStart(2, '0')}`}
-              accessibilityState={{ selected }}
-              onPress={() => onSelect(date)}
-              style={styles.dateButton}
-            >
-              <Text style={[styles.dateText, selected && styles.dateTextSelected]}>
-                {String(date.getDate()).padStart(2, '0')}
-              </Text>
-            </Pressable>
-          );
-        })}
+      <View style={styles.dateChoices} {...datePanResponder.current!.panHandlers}>
+        <Animated.View style={[styles.dateTrack, { transform: [{ translateX: dateDragOffset }] }]}>
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.dateSelectionPill, { transform: [{ translateX: sliderPosition }] }]}
+          />
+          {dates.map((date, index) => {
+            const selected = getDateKey(date) === getDateKey(selectedDate);
+            const dateScale = dateScaleForIndex(index);
+            return (
+              <Pressable
+                key={getDateKey(date)}
+                accessibilityRole="button"
+                accessibilityLabel={`Select day ${String(date.getDate()).padStart(2, '0')}`}
+                accessibilityState={{ selected }}
+                onPress={() => onSelect(date)}
+                style={styles.dateButton}
+              >
+                <Animated.Text style={[styles.dateText, selected && styles.dateTextSelected, { transform: [{ scale: dateScale }] }]}>
+                  {String(date.getDate()).padStart(2, '0')}
+                </Animated.Text>
+              </Pressable>
+            );
+          })}
+        </Animated.View>
       </View>
       <Pressable
         accessibilityRole="button"
@@ -560,7 +641,8 @@ const styles = StyleSheet.create({
   dateSelector: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 8 },
   dateArrow: { width: 32, height: 40, alignItems: 'center', justifyContent: 'center' },
   dateArrowDisabled: { opacity: 0.25 },
-  dateChoices: { position: 'relative', flexDirection: 'row', alignItems: 'center', gap: 8 },
+  dateChoices: { position: 'relative' },
+  dateTrack: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dateSelectionPill: { position: 'absolute', left: 0, top: 0, width: 38, height: 38, borderRadius: 19, backgroundColor: ink },
   dateButton: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   dateText: { color: '#777671', fontSize: 14, fontFamily: 'JosefinSans_500Medium' },
