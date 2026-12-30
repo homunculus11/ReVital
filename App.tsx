@@ -144,15 +144,15 @@ function AddTaskButton({ onPress }: { onPress: () => void }) {
   );
 }
 
-function TaskMenu() {
+function TaskMenu({ onPress }: { onPress: () => void }) {
   return (
-    <View style={styles.taskMore}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Task options" onPress={onPress} style={styles.taskMore}>
       <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
         <Circle cx="10" cy="4.5" r="1.15" fill="#888782" />
         <Circle cx="10" cy="10" r="1.15" fill="#888782" />
         <Circle cx="10" cy="15.5" r="1.15" fill="#888782" />
       </Svg>
-    </View>
+    </Pressable>
   );
 }
 
@@ -296,8 +296,12 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabName>('home');
   const [tasks, setTasks] = useState<Task[]>(starterTasks);
   const [selectedDate, setSelectedDate] = useState(minimumTaskDate);
-  const [isAddTaskVisible, setIsAddTaskVisible] = useState(false);
-  const [newTaskTitle, setNewTaskTitle] = useState('');
+  const [taskModalMode, setTaskModalMode] = useState<'closed' | 'editor'>('closed');
+  const [taskModalTaskId, setTaskModalTaskId] = useState<string | null>(null);
+  const [openTaskMenuId, setOpenTaskMenuId] = useState<string | null>(null);
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
+  const [taskEditorTitle, setTaskEditorTitle] = useState('');
+  const selectedMenuTask = tasks.find((task) => task.id === taskModalTaskId);
   const visibleTasks = tasks.filter((task) => task.date === getDateKey(selectedDate));
   const taskCountLabel = `${visibleTasks.length} ${visibleTasks.length === 1 ? 'task' : 'tasks'}`;
   const [fontsLoaded] = useFonts({
@@ -312,20 +316,53 @@ export default function App() {
     return <View style={styles.loadingScreen} />;
   }
 
-  const closeAddTask = () => {
-    setIsAddTaskVisible(false);
-    setNewTaskTitle('');
+  const closeTaskModal = () => {
+    setTaskModalMode('closed');
+    setTaskModalTaskId(null);
+    setEditingTaskId(null);
+    setTaskEditorTitle('');
   };
 
-  const addTask = () => {
-    const title = newTaskTitle.trim();
+  const openNewTask = () => {
+    setTaskModalTaskId(null);
+    setEditingTaskId(null);
+    setTaskEditorTitle('');
+    setTaskModalMode('editor');
+  };
+
+  const openTaskMenu = (task: Task) => {
+    setTaskModalTaskId((currentId) => currentId === task.id ? null : task.id);
+    setOpenTaskMenuId((currentId) => currentId === task.id ? null : task.id);
+  };
+
+  const editSelectedTask = () => {
+    if (!selectedMenuTask) return;
+    setEditingTaskId(selectedMenuTask.id);
+    setTaskEditorTitle(selectedMenuTask.title);
+    setOpenTaskMenuId(null);
+    setTaskModalMode('editor');
+  };
+
+  const saveTask = () => {
+    const title = taskEditorTitle.trim();
     if (!title) return;
-    setTasks((currentTasks) => [
-      { id: `${Date.now()}`, title, completed: false, date: getDateKey(selectedDate) },
-      ...currentTasks,
-    ]);
+    if (editingTaskId) {
+      setTasks((currentTasks) => currentTasks.map((task) => task.id === editingTaskId ? { ...task, title } : task));
+    } else {
+      setTasks((currentTasks) => [
+        { id: `${Date.now()}`, title, completed: false, date: getDateKey(selectedDate) },
+        ...currentTasks,
+      ]);
+    }
     setActiveTab('home');
-    closeAddTask();
+    closeTaskModal();
+  };
+
+  const deleteSelectedTask = () => {
+    if (!taskModalTaskId) return;
+    setTasks((currentTasks) => currentTasks.filter((task) => task.id !== taskModalTaskId));
+    setTaskModalTaskId(null);
+    setOpenTaskMenuId(null);
   };
 
   return (
@@ -356,12 +393,31 @@ export default function App() {
               </View>
               {visibleTasks.map((task, index) => (
                 <View key={task.id}>
-                  <View style={styles.taskRow}>
+                  <View style={[styles.taskRow, openTaskMenuId === task.id && styles.taskRowOpen]}>
                     <TaskCheck checked={task.completed} />
                     <View style={styles.taskCopy}>
                       <Text style={task.completed ? styles.taskTitleDone : styles.taskTitle}>{task.title}</Text>
                     </View>
-                    <TaskMenu />
+                    <View style={styles.taskActions}>
+                      <TaskMenu onPress={() => openTaskMenu(task)} />
+                      {openTaskMenuId === task.id && (
+                        <View style={styles.taskPopover}>
+                          <Pressable accessibilityRole="button" onPress={editSelectedTask} style={styles.taskPopoverItem}>
+                            <Svg width={16} height={16} viewBox="0 0 20 20" fill="none">
+                              <Path d="m4 13.9-.7 3 3-.7L16.1 6.4a1.7 1.7 0 0 0-2.4-2.4L4 13.9Z" stroke="#383835" strokeWidth="1.45" strokeLinejoin="round" />
+                              <Path d="m12.7 5 2.4 2.4" stroke="#383835" strokeWidth="1.45" />
+                            </Svg>
+                            <Text style={styles.taskOptionText}>Edit</Text>
+                          </Pressable>
+                          <Pressable accessibilityRole="button" onPress={deleteSelectedTask} style={[styles.taskPopoverItem, styles.taskPopoverLastItem]}>
+                            <Svg width={16} height={16} viewBox="0 0 20 20" fill="none">
+                              <Path d="M4.7 6.2h10.6m-9.4 0 .6 10h7l.6-10M7.5 6.2V4.5h5v1.7m-4 2.4v5.4m3-5.4v5.4" stroke="#A64C49" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
+                            </Svg>
+                            <Text style={styles.deleteTaskText}>Delete</Text>
+                          </Pressable>
+                        </View>
+                      )}
+                    </View>
                   </View>
                   {index < visibleTasks.length - 1 && <View style={styles.taskDivider} />}
                 </View>
@@ -374,55 +430,57 @@ export default function App() {
         <BottomNavigation
           activeTab={activeTab}
           onSelect={setActiveTab}
-          onAddTask={() => setIsAddTaskVisible(true)}
+          onAddTask={openNewTask}
         />
         <Modal
           transparent
-          visible={isAddTaskVisible}
+          visible={taskModalMode !== 'closed'}
           animationType="slide"
-          onRequestClose={closeAddTask}
+          onRequestClose={closeTaskModal}
         >
           <KeyboardAvoidingView
             style={styles.modalRoot}
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           >
             <View style={styles.modalBackdrop}>
-              <Pressable style={StyleSheet.absoluteFill} onPress={closeAddTask} />
+              <Pressable style={StyleSheet.absoluteFill} onPress={closeTaskModal} />
               <View style={styles.modalCard}>
                 <View style={styles.modalHeader}>
-                  <Text style={styles.modalTitle}>New task</Text>
+                  <Text style={styles.modalTitle}>{editingTaskId ? 'Edit task' : 'New task'}</Text>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Close"
-                    onPress={closeAddTask}
+                    onPress={closeTaskModal}
                     style={styles.modalClose}
                   >
                     <Text style={styles.modalCloseText}>×</Text>
                   </Pressable>
                 </View>
-                <TextInput
-                  autoFocus
-                  value={newTaskTitle}
-                  onChangeText={setNewTaskTitle}
-                  onSubmitEditing={addTask}
-                  returnKeyType="done"
-                  placeholder="Enter a task..."
-                  placeholderTextColor="#A5A49F"
-                  style={styles.taskInput}
-                />
-                <View style={styles.modalActions}>
-                  <Pressable onPress={closeAddTask} style={styles.cancelButton}>
-                    <Text style={styles.cancelButtonText}>Cancel</Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    disabled={!newTaskTitle.trim()}
-                    onPress={addTask}
-                    style={[styles.saveTaskButton, !newTaskTitle.trim() && styles.saveTaskButtonDisabled]}
-                  >
-                    <Text style={styles.saveTaskButtonText}>Add task</Text>
-                  </Pressable>
-                </View>
+                <>
+                    <TextInput
+                      autoFocus
+                      value={taskEditorTitle}
+                      onChangeText={setTaskEditorTitle}
+                      onSubmitEditing={saveTask}
+                      returnKeyType="done"
+                      placeholder="Enter a task..."
+                      placeholderTextColor="#A5A49F"
+                      style={styles.taskInput}
+                    />
+                    <View style={styles.modalActions}>
+                      <Pressable onPress={closeTaskModal} style={styles.cancelButton}>
+                        <Text style={styles.cancelButtonText}>Cancel</Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        disabled={!taskEditorTitle.trim()}
+                        onPress={saveTask}
+                        style={[styles.saveTaskButton, !taskEditorTitle.trim() && styles.saveTaskButtonDisabled]}
+                      >
+                        <Text style={styles.saveTaskButtonText}>{editingTaskId ? 'Save changes' : 'Add task'}</Text>
+                      </Pressable>
+                    </View>
+                </>
               </View>
             </View>
           </KeyboardAvoidingView>
@@ -479,10 +537,31 @@ const styles = StyleSheet.create({
   taskList: { backgroundColor: '#FFFFFF', borderRadius: 18, marginTop: 12, paddingHorizontal: 15, borderWidth: 1, borderColor: '#EEEDE9' },
   taskListHeader: { height: 36, alignItems: 'flex-end', justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: '#F0EFEC' },
   taskRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center' },
+  taskRowOpen: { zIndex: 5, elevation: 5 },
   taskCopy: { flex: 1, marginLeft: 12 },
   taskTitle: { fontSize: 13, color: '#292928', fontFamily: 'JosefinSans_500Medium' },
   taskTitleDone: { fontSize: 13, color: '#9B9A96', textDecorationLine: 'line-through', fontFamily: 'JosefinSans_400Regular' },
+  taskActions: { width: 24, height: 36, alignItems: 'center', justifyContent: 'center', zIndex: 2 },
   taskMore: { width: 24, height: 32, alignItems: 'center', justifyContent: 'center' },
+  taskPopover: {
+    position: 'absolute',
+    top: 34,
+    right: 0,
+    width: 148,
+    paddingHorizontal: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: '#EEEDE9',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 8,
+    zIndex: 10,
+  },
+  taskPopoverItem: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: '#F0EFEC' },
+  taskPopoverLastItem: { borderBottomWidth: 0 },
   taskDivider: { height: 1, backgroundColor: '#F0EFEC', marginLeft: 31 },
   bottomNav: {
     height: 78,
@@ -538,4 +617,6 @@ const styles = StyleSheet.create({
   saveTaskButton: { minHeight: 46, minWidth: 112, paddingHorizontal: 18, borderRadius: 14, backgroundColor: ink, alignItems: 'center', justifyContent: 'center' },
   saveTaskButtonDisabled: { opacity: 0.45 },
   saveTaskButtonText: { color: '#FFFFFF', fontSize: 13, fontFamily: 'JosefinSans_600SemiBold' },
+  taskOptionText: { color: ink, fontSize: 14, fontFamily: 'JosefinSans_500Medium' },
+  deleteTaskText: { color: '#A64C49', fontSize: 14, fontFamily: 'JosefinSans_500Medium' },
 });
