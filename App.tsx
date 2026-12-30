@@ -1,4 +1,5 @@
 import { useFonts } from 'expo-font';
+import { useEffect, useRef, useState } from 'react';
 import {
   JosefinSans_300Light,
   JosefinSans_400Regular,
@@ -7,6 +8,9 @@ import {
   JosefinSans_700Bold,
 } from '@expo-google-fonts/josefin-sans';
 import {
+  Animated,
+  Easing,
+  Pressable,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -22,6 +26,7 @@ const paper = '#F8F8F6';
 const line = '#E9E8E4';
 
 type IconName = 'home' | 'plan' | 'track' | 'progress' | 'settings';
+type TabName = 'home' | 'plan' | 'track' | 'progress';
 
 function AppIcon({
   name,
@@ -45,8 +50,9 @@ function AppIcon({
       )}
       {name === 'plan' && (
         <>
-          <Rect x="4.2" y="4" width="15.6" height="16" rx="3" stroke={color} strokeWidth={strokeWidth} />
-          <Path d="m7.7 11.8 2.1 2.1 5-5.2M7.7 7.8h.1M14.4 16.1h1.9" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+          <Rect x="4.2" y="5.5" width="15.6" height="14.8" rx="2.8" stroke={color} strokeWidth={strokeWidth} />
+          <Path d="M8 3.8v3.5M16 3.8v3.5M4.5 9.6h15" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+          <Circle cx="12" cy="14.2" r="1.15" fill={color} />
         </>
       )}
       {name === 'track' && (
@@ -101,8 +107,8 @@ function TaskCheck({ checked = false }: { checked?: boolean }) {
 function AddTaskButton() {
   return (
     <View style={styles.addTaskButton}>
-      <Svg width={29} height={29} viewBox="0 0 30 30" fill="none">
-        <Path d="M15 7.5v15M7.5 15h15" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+      <Svg width={34} height={34} viewBox="0 0 30 30" fill="none">
+        <Path d="M15 6.5v17M6.5 15h17" stroke="#FFFFFF" strokeWidth="2.15" strokeLinecap="round" />
       </Svg>
     </View>
   );
@@ -120,34 +126,69 @@ function TaskMenu() {
   );
 }
 
-function BottomNavigation() {
-  const items: { name: IconName; label: string; active?: boolean }[] = [
-    { name: 'home', label: 'Home', active: true },
+function BottomNavigation({
+  activeTab,
+  onSelect,
+}: {
+  activeTab: TabName;
+  onSelect: (tab: TabName) => void;
+}) {
+  const items: { name: TabName; label: string }[] = [
+    { name: 'home', label: 'Home' },
     { name: 'plan', label: 'Plan' },
     { name: 'track', label: 'Track' },
     { name: 'progress', label: 'Progress' },
   ];
+  const sliderPosition = useRef(new Animated.Value(0)).current;
+  const tabCenters = useRef<Partial<Record<TabName, number>>>({});
+
+  useEffect(() => {
+    const target = tabCenters.current[activeTab];
+    if (target === undefined) return;
+    Animated.timing(sliderPosition, {
+      toValue: target,
+      duration: 380,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [activeTab, sliderPosition]);
+
+  const renderItem = (item: { name: TabName; label: string }) => (
+    <Pressable
+      key={item.name}
+      accessibilityRole="tab"
+      accessibilityLabel={item.label}
+      accessibilityState={{ selected: activeTab === item.name }}
+      onPress={() => onSelect(item.name)}
+      onLayout={({ nativeEvent: { layout } }) => {
+        tabCenters.current[item.name] = layout.x + layout.width / 2 - 11;
+        if (item.name === activeTab) {
+          sliderPosition.setValue(tabCenters.current[item.name] ?? 0);
+        }
+      }}
+      style={styles.navItem}
+    >
+      <AppIcon name={item.name} active={activeTab === item.name} size={29} />
+    </Pressable>
+  );
 
   return (
     <View style={styles.bottomNav}>
-      {items.slice(0, 2).map((item) => (
-        <View key={item.name} style={styles.navItem}>
-          <AppIcon name={item.name} active={item.active} size={21} />
-          <Text style={[styles.navLabel, item.active && styles.navLabelActive]}>{item.label}</Text>
-        </View>
-      ))}
-      <AddTaskButton />
-      {items.slice(2).map((item) => (
-        <View key={item.name} style={styles.navItem}>
-          <AppIcon name={item.name} active={item.active} size={21} />
-          <Text style={[styles.navLabel, item.active && styles.navLabelActive]}>{item.label}</Text>
-        </View>
-      ))}
+      {items.slice(0, 2).map(renderItem)}
+      <View style={styles.addTaskSlot}>
+        <AddTaskButton />
+      </View>
+      {items.slice(2).map(renderItem)}
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.navSlider, { transform: [{ translateX: sliderPosition }] }]}
+      />
     </View>
   );
 }
 
 export default function App() {
+  const [activeTab, setActiveTab] = useState<TabName>('home');
   const [fontsLoaded] = useFonts({
     JosefinSans_300Light,
     JosefinSans_400Regular,
@@ -173,42 +214,45 @@ export default function App() {
           </View>
         </View>
 
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          <View style={styles.sectionHeading}>
-            <View>
-              <Text style={styles.sectionTitle}>Your tasks</Text>
+        {activeTab === 'home' ? (
+          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+            <View style={styles.sectionHeading}>
+              <View>
+                <Text style={styles.sectionTitle}>Your tasks</Text>
+              </View>
+              <View style={styles.countPill}><Text style={styles.countText}>03</Text></View>
             </View>
-            <View style={styles.countPill}><Text style={styles.countText}>03</Text></View>
-          </View>
 
-          <View style={styles.taskList}>
-            <View style={styles.taskRow}>
-              <TaskCheck />
-              <View style={styles.taskCopy}>
-                <Text style={styles.taskTitle}>Plan the week ahead</Text>
+            <View style={styles.taskList}>
+              <View style={styles.taskRow}>
+                <TaskCheck />
+                <View style={styles.taskCopy}>
+                  <Text style={styles.taskTitle}>Plan the week ahead</Text>
+                </View>
+                <TaskMenu />
               </View>
-              <TaskMenu />
-            </View>
-            <View style={styles.taskDivider} />
-            <View style={styles.taskRow}>
-              <TaskCheck />
-              <View style={styles.taskCopy}>
-                <Text style={styles.taskTitle}>Take a mindful walk</Text>
+              <View style={styles.taskDivider} />
+              <View style={styles.taskRow}>
+                <TaskCheck />
+                <View style={styles.taskCopy}>
+                  <Text style={styles.taskTitle}>Take a mindful walk</Text>
+                </View>
+                <TaskMenu />
               </View>
-              <TaskMenu />
-            </View>
-            <View style={styles.taskDivider} />
-            <View style={styles.taskRow}>
-              <TaskCheck checked />
-              <View style={styles.taskCopy}>
-                <Text style={styles.taskTitleDone}>Drink a glass of water</Text>
+              <View style={styles.taskDivider} />
+              <View style={styles.taskRow}>
+                <TaskCheck checked />
+                <View style={styles.taskCopy}>
+                  <Text style={styles.taskTitleDone}>Drink a glass of water</Text>
+                </View>
+                <TaskMenu />
               </View>
-              <TaskMenu />
             </View>
-          </View>
-
-        </ScrollView>
-        <BottomNavigation />
+          </ScrollView>
+        ) : (
+          <View style={styles.blankPage} />
+        )}
+        <BottomNavigation activeTab={activeTab} onSelect={setActiveTab} />
       </View>
     </SafeAreaView>
   );
@@ -224,6 +268,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    borderBottomColor: line,
   },
   brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   brandName: { color: ink, fontSize: 21, fontFamily: 'JosefinSans_600SemiBold', letterSpacing: -0.5, paddingTop: 3 },
@@ -234,18 +280,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   content: { paddingHorizontal: 25, paddingTop: 12, paddingBottom: 24 },
+  blankPage: { flex: 1, backgroundColor: paper },
   sectionHeading: { marginTop: 12, marginBottom: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionTitle: { color: ink, fontSize: 21, letterSpacing: -0.4, fontFamily: 'JosefinSans_600SemiBold' },
   countPill: { minWidth: 32, height: 28, alignItems: 'center', justifyContent: 'center' },
   countText: { color: '#777671', fontSize: 12, letterSpacing: 0.7, fontFamily: 'JosefinSans_600SemiBold' },
   addTaskButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
     backgroundColor: ink,
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 3,
+    transform: [{ translateY: -11 }],
   },
   taskList: { backgroundColor: '#FFFFFF', borderRadius: 18, marginTop: 12, paddingHorizontal: 15, borderWidth: 1, borderColor: '#EEEDE9' },
   taskRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center' },
@@ -266,7 +314,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-around',
   },
-  navItem: { width: 58, height: 55, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  navLabel: { color: '#969590', fontSize: 9, letterSpacing: 0.2, fontFamily: 'JosefinSans_400Regular' },
-  navLabelActive: { color: ink, fontFamily: 'JosefinSans_600SemiBold' },
+  navItem: { flex: 1, height: 55, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 2 },
+  addTaskSlot: { flex: 1, height: 55, alignItems: 'center', justifyContent: 'center' },
+  navSlider: {
+    position: 'absolute',
+    top: 46,
+    left: 0,
+    width: 22,
+    height: 4,
+    borderRadius: 3,
+    backgroundColor: ink,
+  },
 });
