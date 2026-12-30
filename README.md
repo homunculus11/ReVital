@@ -1,8 +1,8 @@
 # ReVital
 
-ReVital is a personal productivity app prototype for Android, built with React Native and Expo. Version **0.1.2** adds a compact five-day selector with date-specific tasks to the visual prototype.
+ReVital is a personal productivity app prototype for Android, built with React Native and Expo. Version **0.1.3** adds task editing and deletion with a dismissible task options menu.
 
-## 0.1.2 prototype
+## 0.1.3 prototype
 
 - Premium black, white, and neutral gray palette
 - Josefin Sans typography
@@ -10,6 +10,7 @@ ReVital is a personal productivity app prototype for Android, built with React N
 - Five-day horizontal date selector, with January 1, 2027 as its minimum date
 - Add tasks from the centered plus button; new tasks appear on the selected day
 - Open a task's three-dot menu to edit its title or delete it
+- The task menu closes when tapping outside it, changing dates, or switching pages
 - Task count is derived from the selected day's task list
 - Date selection moves with a smooth animation
 - Animated bottom navigation for Home, Plan, Track, and Progress

@@ -144,9 +144,9 @@ function AddTaskButton({ onPress }: { onPress: () => void }) {
   );
 }
 
-function TaskMenu({ onPress }: { onPress: () => void }) {
+function TaskMenu({ onPress, buttonRef }: { onPress: () => void; buttonRef?: (instance: View | null) => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Task options" onPress={onPress} style={styles.taskMore}>
+    <Pressable ref={buttonRef} accessibilityRole="button" accessibilityLabel="Task options" onPress={onPress} style={styles.taskMore}>
       <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
         <Circle cx="10" cy="4.5" r="1.15" fill="#888782" />
         <Circle cx="10" cy="10" r="1.15" fill="#888782" />
@@ -301,6 +301,12 @@ export default function App() {
   const [openTaskMenuId, setOpenTaskMenuId] = useState<string | null>(null);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [taskEditorTitle, setTaskEditorTitle] = useState('');
+  const taskMenuButtonRef = useRef<View | null>(null);
+  const taskPopoverRef = useRef<View | null>(null);
+  const [taskMenuBounds, setTaskMenuBounds] = useState<{
+    button: { x: number; y: number; width: number; height: number };
+    popover: { x: number; y: number; width: number; height: number };
+  } | null>(null);
   const selectedMenuTask = tasks.find((task) => task.id === taskModalTaskId);
   const visibleTasks = tasks.filter((task) => task.date === getDateKey(selectedDate));
   const taskCountLabel = `${visibleTasks.length} ${visibleTasks.length === 1 ? 'task' : 'tasks'}`;
@@ -311,6 +317,25 @@ export default function App() {
     JosefinSans_600SemiBold,
     JosefinSans_700Bold,
   });
+
+  useEffect(() => {
+    if (!openTaskMenuId) {
+      setTaskMenuBounds(null);
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      taskMenuButtonRef.current?.measureInWindow((x, y, width, height) => {
+        const button = { x, y, width, height };
+        taskPopoverRef.current?.measureInWindow((popoverX, popoverY, popoverWidth, popoverHeight) => {
+          setTaskMenuBounds({
+            button,
+            popover: { x: popoverX, y: popoverY, width: popoverWidth, height: popoverHeight },
+          });
+        });
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [openTaskMenuId]);
 
   if (!fontsLoaded) {
     return <View style={styles.loadingScreen} />;
@@ -331,8 +356,20 @@ export default function App() {
   };
 
   const openTaskMenu = (task: Task) => {
-    setTaskModalTaskId((currentId) => currentId === task.id ? null : task.id);
-    setOpenTaskMenuId((currentId) => currentId === task.id ? null : task.id);
+    const isAlreadyOpen = openTaskMenuId === task.id;
+    setTaskModalTaskId(isAlreadyOpen ? null : task.id);
+    setOpenTaskMenuId(isAlreadyOpen ? null : task.id);
+  };
+
+  const dismissTaskMenuOutside = (event: { nativeEvent: { pageX: number; pageY: number } }) => {
+    if (!openTaskMenuId || !taskMenuBounds) return;
+    const { pageX, pageY } = event.nativeEvent;
+    const isInside = (bounds: { x: number; y: number; width: number; height: number }) =>
+      pageX >= bounds.x && pageX <= bounds.x + bounds.width && pageY >= bounds.y && pageY <= bounds.y + bounds.height;
+    if (!isInside(taskMenuBounds.button) && !isInside(taskMenuBounds.popover)) {
+      setOpenTaskMenuId(null);
+      setTaskModalTaskId(null);
+    }
   };
 
   const editSelectedTask = () => {
@@ -368,7 +405,7 @@ export default function App() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" backgroundColor={paper} />
-      <View style={styles.screen}>
+      <View style={styles.screen} onTouchStartCapture={dismissTaskMenuOutside}>
         <View style={styles.topBar}>
           <View style={styles.brandLockup}>
             <Text style={styles.brandName}>ReVital</Text>
@@ -399,20 +436,27 @@ export default function App() {
                       <Text style={task.completed ? styles.taskTitleDone : styles.taskTitle}>{task.title}</Text>
                     </View>
                     <View style={styles.taskActions}>
-                      <TaskMenu onPress={() => openTaskMenu(task)} />
+                      <TaskMenu
+                        buttonRef={openTaskMenuId === task.id ? (instance) => { taskMenuButtonRef.current = instance; } : undefined}
+                        onPress={() => openTaskMenu(task)}
+                      />
                       {openTaskMenuId === task.id && (
-                        <View style={styles.taskPopover}>
+                        <View ref={taskPopoverRef} style={styles.taskPopover}>
                           <Pressable accessibilityRole="button" onPress={editSelectedTask} style={styles.taskPopoverItem}>
-                            <Svg width={16} height={16} viewBox="0 0 20 20" fill="none">
-                              <Path d="m4 13.9-.7 3 3-.7L16.1 6.4a1.7 1.7 0 0 0-2.4-2.4L4 13.9Z" stroke="#383835" strokeWidth="1.45" strokeLinejoin="round" />
-                              <Path d="m12.7 5 2.4 2.4" stroke="#383835" strokeWidth="1.45" />
-                            </Svg>
+                            <View style={styles.taskPopoverIcon}>
+                              <Svg width={16} height={16} viewBox="0 0 20 20" fill="none">
+                                <Path d="m4 13.9-.7 3 3-.7L16.1 6.4a1.7 1.7 0 0 0-2.4-2.4L4 13.9Z" stroke="#383835" strokeWidth="1.45" strokeLinejoin="round" />
+                                <Path d="m12.7 5 2.4 2.4" stroke="#383835" strokeWidth="1.45" />
+                              </Svg>
+                            </View>
                             <Text style={styles.taskOptionText}>Edit</Text>
                           </Pressable>
                           <Pressable accessibilityRole="button" onPress={deleteSelectedTask} style={[styles.taskPopoverItem, styles.taskPopoverLastItem]}>
-                            <Svg width={16} height={16} viewBox="0 0 20 20" fill="none">
-                              <Path d="M4.7 6.2h10.6m-9.4 0 .6 10h7l.6-10M7.5 6.2V4.5h5v1.7m-4 2.4v5.4m3-5.4v5.4" stroke="#A64C49" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
-                            </Svg>
+                            <View style={[styles.taskPopoverIcon, styles.deletePopoverIcon]}>
+                              <Svg width={16} height={16} viewBox="0 0 20 20" fill="none">
+                                <Path d="M4.7 6.2h10.6m-9.4 0 .6 10h7l.6-10M7.5 6.2V4.5h5v1.7m-4 2.4v5.4m3-5.4v5.4" stroke="#A64C49" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
+                              </Svg>
+                            </View>
                             <Text style={styles.deleteTaskText}>Delete</Text>
                           </Pressable>
                         </View>
@@ -537,7 +581,7 @@ const styles = StyleSheet.create({
   taskList: { backgroundColor: '#FFFFFF', borderRadius: 18, marginTop: 12, paddingHorizontal: 15, borderWidth: 1, borderColor: '#EEEDE9' },
   taskListHeader: { height: 36, alignItems: 'flex-end', justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: '#F0EFEC' },
   taskRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center' },
-  taskRowOpen: { zIndex: 5, elevation: 5 },
+  taskRowOpen: { zIndex: 20, elevation: 20 },
   taskCopy: { flex: 1, marginLeft: 12 },
   taskTitle: { fontSize: 13, color: '#292928', fontFamily: 'JosefinSans_500Medium' },
   taskTitleDone: { fontSize: 13, color: '#9B9A96', textDecorationLine: 'line-through', fontFamily: 'JosefinSans_400Regular' },
@@ -557,11 +601,13 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 5 },
     shadowOpacity: 0.12,
     shadowRadius: 12,
-    elevation: 8,
-    zIndex: 10,
+    elevation: 22,
+    zIndex: 22,
   },
-  taskPopoverItem: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: '#F0EFEC' },
+  taskPopoverItem: { minHeight: 44, flexDirection: 'row', alignItems: 'flex-end', gap: 4, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#F0EFEC' },
   taskPopoverLastItem: { borderBottomWidth: 0 },
+  taskPopoverIcon: { width: 18, height: 18, alignItems: 'center', justifyContent: 'flex-end', marginBottom: 3 },
+  deletePopoverIcon: { marginBottom: 3 },
   taskDivider: { height: 1, backgroundColor: '#F0EFEC', marginLeft: 31 },
   bottomNav: {
     height: 78,
@@ -617,6 +663,6 @@ const styles = StyleSheet.create({
   saveTaskButton: { minHeight: 46, minWidth: 112, paddingHorizontal: 18, borderRadius: 14, backgroundColor: ink, alignItems: 'center', justifyContent: 'center' },
   saveTaskButtonDisabled: { opacity: 0.45 },
   saveTaskButtonText: { color: '#FFFFFF', fontSize: 13, fontFamily: 'JosefinSans_600SemiBold' },
-  taskOptionText: { color: ink, fontSize: 14, fontFamily: 'JosefinSans_500Medium' },
-  deleteTaskText: { color: '#A64C49', fontSize: 14, fontFamily: 'JosefinSans_500Medium' },
+  taskOptionText: { color: ink, fontSize: 14, lineHeight: 18, fontFamily: 'JosefinSans_500Medium' },
+  deleteTaskText: { color: '#A64C49', fontSize: 14, lineHeight: 18, fontFamily: 'JosefinSans_500Medium' },
 });
