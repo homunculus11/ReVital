@@ -66,19 +66,56 @@ function AppIcon({
       )}
       {name === 'settings' && (
         <>
-          <Circle cx="12" cy="12" r="3" stroke={color} strokeWidth={strokeWidth} />
-          <Path d="M19.2 13.7a7.6 7.6 0 0 0 0-3.4l1.2-.9-1.7-2.9-1.4.6a7.8 7.8 0 0 0-2.9-1.7L14.2 4h-3.4l-.3 1.4a7.8 7.8 0 0 0-2.9 1.7l-1.4-.6-1.7 2.9 1.2.9a7.6 7.6 0 0 0 0 3.4l-1.2.9 1.7 2.9 1.4-.6a7.8 7.8 0 0 0 2.9 1.7l.3 1.4h3.4l.3-1.4a7.8 7.8 0 0 0 2.9-1.7l1.4.6 1.7-2.9-1.3-.9Z" stroke={color} strokeWidth={1.45} strokeLinejoin="round" />
+          <Path d="m9.6 3.3-.5 2a7.1 7.1 0 0 0-1.8 1l-2-.6-1.8 3.1 1.5 1.5a7.5 7.5 0 0 0 0 2l-1.5 1.5 1.8 3.1 2-.6a7.1 7.1 0 0 0 1.8 1l.5 2h4.8l.5-2a7.1 7.1 0 0 0 1.8-1l2 .6 1.8-3.1-1.5-1.5a7.5 7.5 0 0 0 0-2l1.5-1.5-1.8-3.1-2 .6a7.1 7.1 0 0 0-1.8-1l-.5-2H9.6Z" stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
+          <Circle cx="12" cy="11.8" r="3.1" stroke={color} strokeWidth={1.5} />
         </>
       )}
     </Svg>
   );
 }
 
-function BrandMark() {
+function TaskCheck({ checked = false }: { checked?: boolean }) {
   return (
-    <View style={styles.brandMark}>
-      <Svg width={25} height={25} viewBox="0 0 25 25" fill="none">
-        <Path d="M7 20V5.5h5.6a3.6 3.6 0 0 1 0 7.2H7m5.3 0L18 20" stroke="#FFFFFF" strokeWidth={1.65} strokeLinecap="round" strokeLinejoin="round" />
+    <Svg width={21} height={21} viewBox="0 0 22 22" fill="none">
+      <Circle
+        cx="11"
+        cy="11"
+        r="9"
+        fill={checked ? ink : 'transparent'}
+        stroke={checked ? ink : '#BDBCB7'}
+        strokeWidth={checked ? 1.5 : 1.35}
+      />
+      {checked && (
+        <Path
+          d="m6.8 11.2 2.8 2.7 5.7-5.9"
+          stroke="#FFFFFF"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
+    </Svg>
+  );
+}
+
+function AddTaskIcon() {
+  return (
+    <View style={styles.addIcon}>
+      <Svg width={31} height={31} viewBox="0 0 32 32" fill="none">
+        <Circle cx="16" cy="16" r="13" stroke={ink} strokeWidth="1.3" />
+        <Path d="M16 10.5v11M10.5 16h11" stroke={ink} strokeWidth="1.45" strokeLinecap="round" />
+      </Svg>
+    </View>
+  );
+}
+
+function TaskMenu() {
+  return (
+    <View style={styles.taskMore}>
+      <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
+        <Circle cx="10" cy="4.5" r="1.15" fill="#888782" />
+        <Circle cx="10" cy="10" r="1.15" fill="#888782" />
+        <Circle cx="10" cy="15.5" r="1.15" fill="#888782" />
       </Svg>
     </View>
   );
@@ -123,7 +160,6 @@ export default function App() {
       <View style={styles.screen}>
         <View style={styles.topBar}>
           <View style={styles.brandLockup}>
-            <BrandMark />
             <Text style={styles.brandName}>ReVital</Text>
           </View>
           <View style={styles.settingsButton}>
@@ -132,71 +168,44 @@ export default function App() {
         </View>
 
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          <Text style={styles.eyebrow}>YOUR SPACE TO RESET & GROW</Text>
-          <Text style={styles.pageTitle}>Today</Text>
-          <Text style={styles.dateLine}>YOUR DAY, AT A GLANCE</Text>
-
-          <View style={styles.heroCard}>
-            <View style={styles.heroTopLine}>
-              <Text style={styles.heroEyebrow}>A CLEAR MIND STARTS HERE</Text>
-              <View style={styles.heroSparkle}><Text style={styles.sparkle}>✳</Text></View>
-            </View>
-            <Text style={styles.heroTitle}>Make room for{ '\n' }what matters.</Text>
-            <Text style={styles.heroCaption}>Small steps, steady days.</Text>
-            <View style={styles.heroProgressRow}>
-              <View style={styles.progressTrack}><View style={styles.progressFill} /></View>
-              <Text style={styles.progressText}>1 OF 3</Text>
-            </View>
-          </View>
-
           <View style={styles.sectionHeading}>
             <View>
               <Text style={styles.sectionTitle}>Your tasks</Text>
-              <Text style={styles.sectionSubtitle}>A little progress goes a long way</Text>
             </View>
             <View style={styles.countPill}><Text style={styles.countText}>03</Text></View>
           </View>
 
           <View style={styles.addTaskCard}>
-            <View style={styles.addIcon}><Text style={styles.plus}>+</Text></View>
-            <Text style={styles.addTaskPlaceholder}>What needs your attention?</Text>
-            <View style={styles.addAction}><Text style={styles.addArrow}>↗</Text></View>
+            <AddTaskIcon />
+            <Text style={styles.addTaskPlaceholder}>Enter a new task...</Text>
           </View>
 
           <View style={styles.taskList}>
             <View style={styles.taskRow}>
-              <View style={styles.taskCheck} />
+              <TaskCheck />
               <View style={styles.taskCopy}>
                 <Text style={styles.taskTitle}>Plan the week ahead</Text>
-                <Text style={styles.taskMeta}>PERSONAL · HIGH PRIORITY</Text>
               </View>
-              <View style={styles.priorityDot} />
+              <TaskMenu />
             </View>
             <View style={styles.taskDivider} />
             <View style={styles.taskRow}>
-              <View style={styles.taskCheck} />
+              <TaskCheck />
               <View style={styles.taskCopy}>
                 <Text style={styles.taskTitle}>Take a mindful walk</Text>
-                <Text style={styles.taskMeta}>WELLBEING · 20 MIN</Text>
               </View>
-              <View style={styles.taskMore}><Text style={styles.moreDots}>···</Text></View>
+              <TaskMenu />
             </View>
             <View style={styles.taskDivider} />
             <View style={styles.taskRow}>
-              <View style={styles.taskCheckDone}><Text style={styles.checkTick}>✓</Text></View>
+              <TaskCheck checked />
               <View style={styles.taskCopy}>
                 <Text style={styles.taskTitleDone}>Drink a glass of water</Text>
-                <Text style={styles.taskMeta}>HEALTH · COMPLETED</Text>
               </View>
-              <View style={styles.taskMore}><Text style={styles.moreDots}>···</Text></View>
+              <TaskMenu />
             </View>
           </View>
 
-          <View style={styles.bottomNote}>
-            <View style={styles.noteLine} />
-            <Text style={styles.noteText}>ONE THING AT A TIME</Text>
-            <View style={styles.noteLine} />
-          </View>
         </ScrollView>
         <BottomNavigation />
       </View>
@@ -216,52 +225,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  brandMark: {
-    width: 36,
-    height: 36,
-    borderRadius: 13,
-    backgroundColor: ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   brandName: { color: ink, fontSize: 21, fontFamily: 'JosefinSans_600SemiBold', letterSpacing: -0.5, paddingTop: 3 },
   settingsButton: {
     width: 40,
     height: 40,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 14,
-    backgroundColor: '#F0F0ED',
   },
-  content: { paddingHorizontal: 25, paddingTop: 22, paddingBottom: 32 },
-  eyebrow: { fontSize: 9, letterSpacing: 2.05, color: muted, fontFamily: 'JosefinSans_600SemiBold', marginBottom: 13 },
-  pageTitle: { color: ink, fontSize: 38, lineHeight: 44, letterSpacing: -1.2, fontFamily: 'JosefinSans_600SemiBold' },
-  dateLine: { color: '#989793', fontSize: 10, letterSpacing: 1.5, fontFamily: 'JosefinSans_600SemiBold', marginTop: 5 },
-  heroCard: {
-    backgroundColor: '#20201F',
-    borderRadius: 23,
-    marginTop: 25,
-    paddingHorizontal: 22,
-    paddingTop: 20,
-    paddingBottom: 18,
-    minHeight: 198,
-    overflow: 'hidden',
-  },
-  heroTopLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  heroEyebrow: { fontSize: 8, letterSpacing: 1.55, fontFamily: 'JosefinSans_600SemiBold', color: '#B8B7B3' },
-  heroSparkle: { width: 27, height: 27, borderRadius: 10, backgroundColor: '#353533', alignItems: 'center', justifyContent: 'center' },
-  sparkle: { color: '#EAE9E5', fontSize: 16 },
-  heroTitle: { fontSize: 28, lineHeight: 32, letterSpacing: -0.6, fontFamily: 'JosefinSans_500Medium', color: '#F8F8F6', marginTop: 12 },
-  heroCaption: { fontSize: 12, color: '#B4B3AF', fontFamily: 'JosefinSans_300Light', marginTop: 5 },
-  heroProgressRow: { flexDirection: 'row', alignItems: 'center', gap: 11, marginTop: 17 },
-  progressTrack: { flex: 1, height: 3, borderRadius: 2, backgroundColor: '#484846' },
-  progressFill: { width: '34%', height: 3, borderRadius: 2, backgroundColor: '#F4F3EF' },
-  progressText: { color: '#D0CFCA', fontFamily: 'JosefinSans_600SemiBold', fontSize: 8, letterSpacing: 1.1 },
-  sectionHeading: { marginTop: 29, marginBottom: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  content: { paddingHorizontal: 25, paddingTop: 12, paddingBottom: 24 },
+  sectionHeading: { marginTop: 12, marginBottom: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionTitle: { color: ink, fontSize: 21, letterSpacing: -0.4, fontFamily: 'JosefinSans_600SemiBold' },
-  sectionSubtitle: { color: muted, fontSize: 11, fontFamily: 'JosefinSans_300Light', marginTop: 4 },
-  countPill: { width: 32, height: 28, borderRadius: 10, backgroundColor: '#EFEFEB', alignItems: 'center', justifyContent: 'center' },
-  countText: { color: '#555451', fontSize: 10, letterSpacing: 0.7, fontFamily: 'JosefinSans_600SemiBold' },
+  countPill: { minWidth: 32, height: 28, alignItems: 'center', justifyContent: 'center' },
+  countText: { color: '#777671', fontSize: 12, letterSpacing: 0.7, fontFamily: 'JosefinSans_600SemiBold' },
   addTaskCard: {
     height: 58,
     borderWidth: 1,
@@ -272,27 +247,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 11,
   },
-  addIcon: { width: 34, height: 34, borderRadius: 12, backgroundColor: ink, alignItems: 'center', justifyContent: 'center' },
-  plus: { color: '#FFFFFF', fontSize: 23, lineHeight: 25, fontFamily: 'JosefinSans_300Light' },
+  addIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   addTaskPlaceholder: { flex: 1, color: '#A5A49F', fontSize: 12, fontFamily: 'JosefinSans_300Light', marginLeft: 11 },
-  addAction: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
-  addArrow: { color: '#8A8985', fontSize: 17 },
   taskList: { backgroundColor: '#FFFFFF', borderRadius: 18, marginTop: 12, paddingHorizontal: 15, borderWidth: 1, borderColor: '#EEEDE9' },
-  taskRow: { minHeight: 67, flexDirection: 'row', alignItems: 'center' },
-  taskCheck: { width: 19, height: 19, borderWidth: 1.2, borderColor: '#C7C6C1', borderRadius: 7 },
-  taskCheckDone: { width: 19, height: 19, backgroundColor: ink, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-  checkTick: { color: '#FFFFFF', fontSize: 12, lineHeight: 14, fontFamily: 'JosefinSans_600SemiBold' },
+  taskRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center' },
   taskCopy: { flex: 1, marginLeft: 12 },
   taskTitle: { fontSize: 13, color: '#292928', fontFamily: 'JosefinSans_500Medium' },
   taskTitleDone: { fontSize: 13, color: '#9B9A96', textDecorationLine: 'line-through', fontFamily: 'JosefinSans_400Regular' },
-  taskMeta: { fontSize: 8, letterSpacing: 1, color: '#A1A09B', fontFamily: 'JosefinSans_600SemiBold', marginTop: 6 },
-  priorityDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: ink, marginRight: 4 },
-  taskMore: { width: 23, alignItems: 'flex-end' },
-  moreDots: { color: '#A4A39F', fontSize: 18, lineHeight: 19, letterSpacing: 1 },
+  taskMore: { width: 24, height: 32, alignItems: 'center', justifyContent: 'center' },
   taskDivider: { height: 1, backgroundColor: '#F0EFEC', marginLeft: 31 },
-  bottomNote: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 11, marginTop: 24 },
-  noteLine: { width: 25, height: 1, backgroundColor: '#DDDCD7' },
-  noteText: { color: '#AAA9A4', fontSize: 8, letterSpacing: 1.7, fontFamily: 'JosefinSans_600SemiBold' },
   bottomNav: {
     height: 72,
     paddingHorizontal: 18,
