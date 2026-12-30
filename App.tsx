@@ -1,5 +1,5 @@
 import { useFonts } from 'expo-font';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   JosefinSans_300Light,
   JosefinSans_400Regular,
@@ -162,6 +162,43 @@ function TaskMenu({ onPress, buttonRef }: { onPress: () => void; buttonRef?: (in
 const dayPitch = 46;
 const wheelPadding = 2 * dayPitch;
 
+const WheelDay = memo(function WheelDay({ day, selected, offset, onPick }: {
+  day: number; selected: boolean; offset: Animated.Value; onPick: (day: number) => void;
+}) {
+  const date = addDays(minimumTaskDate, day);
+  const center = day * dayPitch;
+  const focus = offset.interpolate({
+    inputRange: [center - dayPitch, center, center + dayPitch],
+    outputRange: [0, 1, 0], extrapolate: 'clamp',
+  });
+  const tilt = offset.interpolate({
+    inputRange: [center - 2 * dayPitch, center, center + 2 * dayPitch],
+    outputRange: ['-32deg', '0deg', '32deg'], extrapolate: 'clamp',
+  });
+  const scale = offset.interpolate({
+    inputRange: [-2, -1, 0, 1, 2].map(distance => center + distance * dayPitch),
+    outputRange: [0.9, 1.06, 1.16, 1.06, 0.9], extrapolate: 'clamp',
+  });
+  const color = offset.interpolate({
+    inputRange: [center - dayPitch * 0.65, center, center + dayPitch * 0.65],
+    outputRange: ['#777671', '#FFFFFF', '#777671'], extrapolate: 'clamp',
+  });
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={date.toDateString()}
+      accessibilityState={{ selected: selected }} onPress={() => onPick(day)}
+      style={[styles.dateButton, { width: dayPitch }]}>
+      <Animated.View pointerEvents="none" style={[styles.dateSelectionPill, {
+        left: (dayPitch - 38) / 2,
+        opacity: focus,
+        transform: [{ scale: focus.interpolate({ inputRange: [0, 1], outputRange: [0.72, 1] }) }],
+      }]} />
+      <Animated.Text style={[styles.dateText, { color, transform: [{ perspective: 300 }, { rotateY: tilt }, { scale }] }]}>
+        {String(date.getDate()).padStart(2, '0')}
+      </Animated.Text>
+    </Pressable>
+  );
+});
+
 function DateSelector({ selectedDate, onSelect }: { selectedDate: Date; onSelect: (date: Date) => void }) {
   const initialDay = useRef(Math.round((Date.UTC(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate())
     - Date.UTC(2027, 0, 1)) / 86400000)).current;
@@ -181,9 +218,9 @@ function DateSelector({ selectedDate, onSelect }: { selectedDate: Date; onSelect
     },
   }), [offset, onSelect]);
 
-  const goTo = (day: number) => {
+  const goTo = useCallback((day: number) => {
     wheel.current?.scrollToOffset({ offset: Math.max(0, day) * dayPitch, animated: true });
-  };
+  }, []);
   const arrow = (direction: number) => (
     <Pressable accessibilityRole="button" accessibilityLabel={direction < 0 ? 'Previous day' : 'Next day'}
       disabled={direction < 0 && activeDay.current === 0}
@@ -211,34 +248,7 @@ function DateSelector({ selectedDate, onSelect }: { selectedDate: Date; onSelect
           onEndReachedThreshold={3} onEndReached={() => setDayCount(count => count + 366)}
           onScroll={followScroll}
           renderItem={({ item: day }) => {
-            const date = addDays(minimumTaskDate, day);
-            const center = day * dayPitch;
-            const focus = offset.interpolate({
-              inputRange: [center - dayPitch, center, center + dayPitch],
-              outputRange: [0, 1, 0], extrapolate: 'clamp',
-            });
-            const scale = offset.interpolate({
-              inputRange: [-2, -1, 0, 1, 2].map(distance => center + distance * dayPitch),
-              outputRange: [0.9, 1.06, 1.16, 1.06, 0.9], extrapolate: 'clamp',
-            });
-            const color = offset.interpolate({
-              inputRange: [center - dayPitch * 0.65, center, center + dayPitch * 0.65],
-              outputRange: ['#777671', '#FFFFFF', '#777671'], extrapolate: 'clamp',
-            });
-            return (
-              <Pressable accessibilityRole="button" accessibilityLabel={date.toDateString()}
-                accessibilityState={{ selected: day === activeDay.current }} onPress={() => goTo(day)}
-                style={[styles.dateButton, { width: dayPitch }]}>
-                <Animated.View pointerEvents="none" style={[styles.dateSelectionPill, {
-                  left: (dayPitch - 38) / 2,
-                  opacity: focus,
-                  transform: [{ scale: focus.interpolate({ inputRange: [0, 1], outputRange: [0.72, 1] }) }],
-                }]} />
-                <Animated.Text style={[styles.dateText, { color, transform: [{ scale }] }]}>
-                  {String(date.getDate()).padStart(2, '0')}
-                </Animated.Text>
-              </Pressable>
-            );
+            return <WheelDay day={day} selected={day === activeDay.current} offset={offset} onPick={goTo} />;
           }}
         />
       </View>
