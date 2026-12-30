@@ -27,6 +27,11 @@ const line = '#E9E8E4';
 
 type IconName = 'home' | 'plan' | 'track' | 'progress' | 'settings';
 type TabName = 'home' | 'plan' | 'track' | 'progress';
+const sampleTasks = [
+  { id: 'plan-week', title: 'Plan the week ahead', completed: false },
+  { id: 'mindful-walk', title: 'Take a mindful walk', completed: false },
+  { id: 'drink-water', title: 'Drink a glass of water', completed: true },
+];
 
 function AppIcon({
   name,
@@ -189,6 +194,7 @@ function BottomNavigation({
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabName>('home');
+  const taskCountLabel = `${sampleTasks.length} ${sampleTasks.length === 1 ? 'task' : 'tasks'}`;
   const [fontsLoaded] = useFonts({
     JosefinSans_300Light,
     JosefinSans_400Regular,
@@ -224,31 +230,20 @@ export default function App() {
 
             <View style={styles.taskList}>
               <View style={styles.taskListHeader}>
-                <Text style={styles.countText}>03 tasks</Text>
+                <Text style={styles.countText}>{taskCountLabel}</Text>
               </View>
-              <View style={styles.taskRow}>
-                <TaskCheck />
-                <View style={styles.taskCopy}>
-                  <Text style={styles.taskTitle}>Plan the week ahead</Text>
+              {sampleTasks.map((task, index) => (
+                <View key={task.id}>
+                  <View style={styles.taskRow}>
+                    <TaskCheck checked={task.completed} />
+                    <View style={styles.taskCopy}>
+                      <Text style={task.completed ? styles.taskTitleDone : styles.taskTitle}>{task.title}</Text>
+                    </View>
+                    <TaskMenu />
+                  </View>
+                  {index < sampleTasks.length - 1 && <View style={styles.taskDivider} />}
                 </View>
-                <TaskMenu />
-              </View>
-              <View style={styles.taskDivider} />
-              <View style={styles.taskRow}>
-                <TaskCheck />
-                <View style={styles.taskCopy}>
-                  <Text style={styles.taskTitle}>Take a mindful walk</Text>
-                </View>
-                <TaskMenu />
-              </View>
-              <View style={styles.taskDivider} />
-              <View style={styles.taskRow}>
-                <TaskCheck checked />
-                <View style={styles.taskCopy}>
-                  <Text style={styles.taskTitleDone}>Drink a glass of water</Text>
-                </View>
-                <TaskMenu />
-              </View>
+              ))}
             </View>
           </ScrollView>
         ) : (
