@@ -220,10 +220,12 @@ export default function App() {
               <View>
                 <Text style={styles.sectionTitle}>Your tasks</Text>
               </View>
-              <View style={styles.countPill}><Text style={styles.countText}>03</Text></View>
             </View>
 
             <View style={styles.taskList}>
+              <View style={styles.taskListHeader}>
+                <Text style={styles.countText}>03 tasks</Text>
+              </View>
               <View style={styles.taskRow}>
                 <TaskCheck />
                 <View style={styles.taskCopy}>
@@ -283,8 +285,7 @@ const styles = StyleSheet.create({
   blankPage: { flex: 1, backgroundColor: paper },
   sectionHeading: { marginTop: 12, marginBottom: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionTitle: { color: ink, fontSize: 21, letterSpacing: -0.4, fontFamily: 'JosefinSans_600SemiBold' },
-  countPill: { minWidth: 32, height: 28, alignItems: 'center', justifyContent: 'center' },
-  countText: { color: '#777671', fontSize: 12, letterSpacing: 0.7, fontFamily: 'JosefinSans_600SemiBold' },
+  countText: { color: muted, fontSize: 10, letterSpacing: 0.2, fontFamily: 'JosefinSans_400Regular' },
   addTaskButton: {
     width: 60,
     height: 60,
@@ -296,6 +297,7 @@ const styles = StyleSheet.create({
     transform: [{ translateY: -11 }],
   },
   taskList: { backgroundColor: '#FFFFFF', borderRadius: 18, marginTop: 12, paddingHorizontal: 15, borderWidth: 1, borderColor: '#EEEDE9' },
+  taskListHeader: { height: 36, alignItems: 'flex-end', justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: '#F0EFEC' },
   taskRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center' },
   taskCopy: { flex: 1, marginLeft: 12 },
   taskTitle: { fontSize: 13, color: '#292928', fontFamily: 'JosefinSans_500Medium' },
