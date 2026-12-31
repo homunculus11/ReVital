@@ -159,8 +159,8 @@ function ExpandableSection({ open, children }: { open: boolean; children: ReactN
     if (open && !contentHeight) return;
 
     const animation = Animated.parallel([
-      Animated.timing(height, { toValue: open ? contentHeight : 0, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: false }),
-      Animated.timing(opacity, { toValue: open ? 1 : 0, duration: open ? 280 : 180, easing: Easing.out(Easing.quad), useNativeDriver: false }),
+      Animated.timing(height, { toValue: open ? contentHeight : 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: false }),
+      Animated.timing(opacity, { toValue: open ? 1 : 0, duration: open ? 230 : 150, easing: Easing.out(Easing.quad), useNativeDriver: false }),
     ]);
     animation.start(({ finished }) => {
       if (finished && !open) {
