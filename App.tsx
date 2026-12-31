@@ -45,7 +45,8 @@ type Task = { id: string; title: string; completed: boolean; date: string; time?
 type WellbeingEntry = Record<string, number>;
 type ExtraKind = 'sleep' | 'medication' | 'period' | 'sex' | 'screenTime';
 type CategoryKind = 'mood' | 'workout' | 'water' | ExtraKind;
-const defaultCategories: CategoryKind[] = ['mood', 'workout', 'water', 'sleep', 'medication', 'period', 'sex', 'screenTime'];
+const allCategories: CategoryKind[] = ['mood', 'sleep', 'water', 'workout', 'medication', 'period', 'sex', 'screenTime'];
+const defaultCategories: CategoryKind[] = ['mood', 'sleep', 'water', 'workout'];
 
 const medicationIcon = 'M7.3 16.7a4 4 0 0 1 0-5.7l3.7-3.7a4 4 0 0 1 5.7 5.7L13 16.7a4 4 0 0 1-5.7 0ZM9.2 9.2l5.6 5.6';
 const periodIcon = 'M12 3.5c-2 3-6.4 7.1-6.4 10.9a6.4 6.4 0 0 0 12.8 0C18.4 10.6 14 6.5 12 3.5Z';
@@ -935,6 +936,7 @@ function BottomNavigation({
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabName>('home');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsPage, setSettingsPage] = useState<'main' | 'wellbeing'>('main');
   const [homeSection, setHomeSection] = useState<'daily' | 'deadlines'>('daily');
   const [wellbeingSection, setWellbeingSection] = useState<'wellbeing' | 'tracker'>('wellbeing');
   const [tasks, setTasks] = useState<Task[]>(starterTasks);
@@ -1011,7 +1013,7 @@ export default function App() {
           screenTime: saved.extra?.screenTime ?? {},
         });
         if (Array.isArray(saved.categories)) {
-          const categories = saved.categories.filter((kind): kind is CategoryKind => defaultCategories.includes(kind));
+          const categories = saved.categories.filter((kind): kind is CategoryKind => allCategories.includes(kind));
           setEnabledCategories([...new Set(categories)]);
         }
       }
@@ -1035,11 +1037,12 @@ export default function App() {
   useEffect(() => {
     if (!settingsOpen) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      setSettingsOpen(false);
+      if (settingsPage === 'wellbeing') setSettingsPage('main');
+      else setSettingsOpen(false);
       return true;
     });
     return () => subscription.remove();
-  }, [settingsOpen]);
+  }, [settingsOpen, settingsPage]);
 
   const closeTaskModal = () => {
     setTaskModalMode('closed');
@@ -1160,16 +1163,16 @@ export default function App() {
         <View style={styles.topBar}>
           <View style={styles.brandLockup}>
             {settingsOpen && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => setSettingsOpen(false)} style={styles.settingsBack}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => settingsPage === 'wellbeing' ? setSettingsPage('main') : setSettingsOpen(false)} style={styles.settingsBack}>
                 <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
                   <Path d="m14.5 5-7 7 7 7" stroke={ink} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                 </Svg>
               </Pressable>
             )}
-            <Text style={styles.brandName}>{settingsOpen ? 'Settings' : 'ReVital'}</Text>
+            <Text style={styles.brandName}>{settingsOpen ? (settingsPage === 'wellbeing' ? 'Wellbeing' : 'Settings') : 'ReVital'}</Text>
           </View>
           {!settingsOpen && (
-            <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => { setMenu(null); setSettingsOpen(true); }} style={styles.settingsButton}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => { setMenu(null); setSettingsPage('main'); setSettingsOpen(true); }} style={styles.settingsButton}>
               <AppIcon name="settings" size={21} />
             </Pressable>
           )}
@@ -1177,31 +1180,43 @@ export default function App() {
 
         {settingsOpen ? (
           <ScrollView contentContainerStyle={styles.settingsContent} showsVerticalScrollIndicator={false}>
+            {settingsPage === 'main' ? (
+              <View style={styles.settingsList}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Wellbeing settings" onPress={() => setSettingsPage('wellbeing')} style={[styles.settingsRow, styles.settingsRowLast]}>
+                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+                    <Path d={categoryIcons.mood} stroke="#5987AC" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                  </Svg>
+                  <Text style={styles.settingsCategory}>Wellbeing</Text>
+                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                    <Path d="m9 5 7 7-7 7" stroke="#888782" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                  </Svg>
+                </Pressable>
+              </View>
+            ) : (
+              <>
             <Text style={styles.settingsHeading}>Wellbeing categories</Text>
             <Text style={styles.settingsDescription}>Select the categories you want to see. They appear in the order you select them.</Text>
             {wellbeingStorage === 'ready' ? (
               <>
                 {wellbeingSaveError && <Text style={styles.wellbeingError}>Couldn’t save your changes. Try updating a category again.</Text>}
                 <View style={styles.settingsList}>
-                  {defaultCategories.map((kind, index) => {
+                  {allCategories.map((kind, index) => {
                     const details = categoryDetails(kind);
-                    const position = enabledCategories.indexOf(kind);
-                    const checked = position !== -1;
+                    const checked = enabledCategories.includes(kind);
                     return (
                       <Pressable
                         key={kind}
                         accessibilityRole="checkbox"
                         accessibilityLabel={details.title}
-                        accessibilityHint={checked ? `Position ${position + 1}. Double tap to hide.` : 'Double tap to add to the end.'}
+                        accessibilityHint={checked ? 'Double tap to hide.' : 'Double tap to add to the end.'}
                         accessibilityState={{ checked }}
                         onPress={() => setEnabledCategories(current => current.includes(kind) ? current.filter(item => item !== kind) : [...current, kind])}
-                        style={[styles.settingsRow, index === defaultCategories.length - 1 && styles.settingsRowLast]}
+                        style={[styles.settingsRow, index === allCategories.length - 1 && styles.settingsRowLast]}
                       >
                         <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
                           <Path d={categoryIcons[kind]} stroke={details.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                         </Svg>
                         <Text style={styles.settingsCategory}>{details.title}</Text>
-                        {checked && <Text style={styles.settingsOrder}>{position + 1}</Text>}
                         <Svg width={22} height={22} viewBox="0 0 22 22" fill="none">
                           <Circle cx="11" cy="11" r="9" fill={checked ? ink : 'transparent'} stroke={checked ? ink : '#BDBCB7'} strokeWidth="1.4" />
                           {checked && <Path d="m6.8 11.2 2.8 2.7 5.7-5.9" stroke="#FFFFFF" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />}
@@ -1213,6 +1228,8 @@ export default function App() {
               </>
             ) : (
               <Text style={styles.wellbeingError}>{wellbeingStorage === 'loading' ? 'Loading your settings…' : 'Couldn’t load your settings. Restart the app to try again.'}</Text>
+            )}
+              </>
             )}
           </ScrollView>
         ) : activeTab === 'home' ? (
@@ -1529,7 +1546,6 @@ const styles = StyleSheet.create({
   settingsRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: '#F0EFEC' },
   settingsRowLast: { borderBottomWidth: 0 },
   settingsCategory: { flex: 1, color: ink, fontSize: 14, fontFamily: 'JosefinSans_500Medium' },
-  settingsOrder: { color: muted, fontSize: 11, fontFamily: 'JosefinSans_400Regular', minWidth: 14, textAlign: 'center' },
   content: { paddingHorizontal: 25, paddingTop: 12, paddingBottom: 24 },
   wellbeingContent: { paddingHorizontal: 25, paddingTop: 26, paddingBottom: 36 },
   wellbeingHeading: { color: ink, fontSize: 24, fontFamily: 'JosefinSans_600SemiBold', letterSpacing: -0.5, marginBottom: 20 },
