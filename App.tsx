@@ -108,27 +108,35 @@ function AppIcon({
   );
 }
 
-function TaskCheck({ checked = false }: { checked?: boolean }) {
+function TaskCheck({ checked, onToggle }: { checked: boolean; onToggle: () => void }) {
   return (
-    <Svg width={21} height={21} viewBox="0 0 22 22" fill="none">
-      <Circle
-        cx="11"
-        cy="11"
-        r="9"
-        fill={checked ? ink : 'transparent'}
-        stroke={checked ? ink : '#BDBCB7'}
-        strokeWidth={checked ? 1.5 : 1.35}
-      />
-      {checked && (
-        <Path
-          d="m6.8 11.2 2.8 2.7 5.7-5.9"
-          stroke="#FFFFFF"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={checked ? 'Mark task as incomplete' : 'Mark task as complete'}
+      accessibilityState={{ checked }}
+      onPress={onToggle}
+      style={styles.taskCheckButton}
+    >
+      <Svg width={21} height={21} viewBox="0 0 22 22" fill="none">
+        <Circle
+          cx="11"
+          cy="11"
+          r="9"
+          fill={checked ? ink : 'transparent'}
+          stroke={checked ? ink : '#BDBCB7'}
+          strokeWidth={checked ? 1.5 : 1.35}
         />
-      )}
-    </Svg>
+        {checked && (
+          <Path
+            d="m6.8 11.2 2.8 2.7 5.7-5.9"
+            stroke="#FFFFFF"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        )}
+      </Svg>
+    </Pressable>
   );
 }
 
@@ -430,6 +438,12 @@ export default function App() {
     setOpenTaskMenuId(null);
   };
 
+  const toggleTaskCompleted = (taskId: string) => {
+    setTasks((currentTasks) => currentTasks.map((task) =>
+      task.id === taskId ? { ...task, completed: !task.completed } : task,
+    ));
+  };
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" backgroundColor={paper} />
@@ -459,7 +473,7 @@ export default function App() {
               {visibleTasks.map((task, index) => (
                 <View key={task.id}>
                   <View style={[styles.taskRow, openTaskMenuId === task.id && styles.taskRowOpen]}>
-                    <TaskCheck checked={task.completed} />
+                    <TaskCheck checked={task.completed} onToggle={() => toggleTaskCompleted(task.id)} />
                     <View style={styles.taskCopy}>
                       <Text style={task.completed ? styles.taskTitleDone : styles.taskTitle}>{task.title}</Text>
                     </View>
@@ -610,6 +624,7 @@ const styles = StyleSheet.create({
   taskList: { backgroundColor: '#FFFFFF', borderRadius: 18, marginTop: 12, paddingHorizontal: 15, borderWidth: 1, borderColor: '#EEEDE9' },
   taskListHeader: { height: 36, alignItems: 'flex-end', justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: '#F0EFEC' },
   taskRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center' },
+  taskCheckButton: { width: 32, height: 42, alignItems: 'center', justifyContent: 'center' },
   taskRowOpen: { zIndex: 20, elevation: 20 },
   taskCopy: { flex: 1, marginLeft: 12 },
   taskTitle: { fontSize: 13, color: '#292928', fontFamily: 'JosefinSans_500Medium' },
