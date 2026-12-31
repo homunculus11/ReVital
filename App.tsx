@@ -50,7 +50,7 @@ const moodOptions = [
   { label: 'Okay', color: '#859A98', eyes: 'M8.8 9v1.4M15.2 9v1.4', mouth: 'M8.5 15h7' },
   { label: 'Fine', color: '#96AD87', eyes: 'M8.8 9v1.4M15.2 9v1.4', mouth: 'M8.5 14.8c2 1.2 5 1.2 7 0' },
   { label: 'Good', color: '#77A375', eyes: 'M8.8 9v1.4M15.2 9v1.4', mouth: 'M8 14c2.2 3 5.8 3 8 0' },
-  { label: 'Great', color: '#43825B', eyes: 'M7.5 9.5q1.3-1.7 2.6 0M13.9 9.5q1.3-1.7 2.6 0', mouth: 'M8 14c1 3.5 7 3.5 8 0Z' },
+  { label: 'Great', color: '#43825B', eyes: 'M7.5 9.8q1.2-2 2.4 0M14.1 9.8q1.2-2 2.4 0', mouth: 'M7.5 13.5c.9 4.7 8.1 4.7 9 0H7.5Z' },
 ];
 
 const minimumTaskDate = new Date(2027, 0, 1);
@@ -605,7 +605,7 @@ function WellbeingCard({
               return (
                 <Pressable key={option.label} accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{ selected }} onPress={() => onChange?.(selectedKey, index)} style={styles.moodChoice}>
                   <View style={[styles.moodFace, { borderColor: option.color, backgroundColor: selected ? option.color : 'transparent' }]}>
-                    <Svg width={27} height={27} viewBox="0 0 24 24" fill="none">
+                    <Svg width={28} height={28} viewBox="0 0 24 24" fill="none" style={styles.moodFaceDrawing}>
                       <Path d={option.eyes} stroke={selected ? '#FFFFFF' : option.color} strokeWidth="1.6" strokeLinecap="round" />
                       <Path d={option.mouth} stroke={selected ? '#FFFFFF' : option.color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                     </Svg>
@@ -1261,9 +1261,10 @@ const styles = StyleSheet.create({
   wellbeingDate: { color: '#777671', fontSize: 11, fontFamily: 'JosefinSans_500Medium' },
   wellbeingArrow: { color: '#777671', fontSize: 24, lineHeight: 28, paddingHorizontal: 4 },
   wellbeingPrompt: { color: '#777671', fontSize: 12, fontFamily: 'JosefinSans_400Regular', marginTop: 12, lineHeight: 18 },
-  moodChoices: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 16, rowGap: 12 },
+  moodChoices: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: 16, rowGap: 12 },
   moodChoice: { width: '25%', alignItems: 'center', gap: 6 },
-  moodFace: { width: 38, height: 38, borderRadius: 19, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  moodFace: { width: 41, height: 41, borderRadius: 20.5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  moodFaceDrawing: { alignSelf: 'center' },
   moodLabel: { color: muted, fontSize: 9, fontFamily: 'JosefinSans_500Medium' },
   workoutChoices: { flexDirection: 'row', marginTop: 14 },
   workoutChoice: { flex: 1, alignItems: 'center', gap: 6 },
