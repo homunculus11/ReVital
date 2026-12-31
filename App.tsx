@@ -48,6 +48,16 @@ type CategoryKind = 'mood' | 'workout' | 'water' | ExtraKind;
 const medicationIcon = 'M7.3 16.7a4 4 0 0 1 0-5.7l3.7-3.7a4 4 0 0 1 5.7 5.7L13 16.7a4 4 0 0 1-5.7 0ZM9.2 9.2l5.6 5.6';
 const periodIcon = 'M12 3.5c-2 3-6.4 7.1-6.4 10.9a6.4 6.4 0 0 0 12.8 0C18.4 10.6 14 6.5 12 3.5Z';
 const sexIcon = 'M12 19.2 4.9 12.6a4.5 4.5 0 0 1 6.4-6.3l.7.8.7-.8a4.5 4.5 0 0 1 6.4 6.3L12 19.2Z';
+const sleepShades = ['#E6E1F0', '#D7D0E8', '#C8BEDF', '#B7AAD4', '#A595C9', '#917EBB', '#7D69AD', '#69579C', '#57458B'];
+
+function sleepColor(hours: number) {
+  return hours >= 0 && hours <= 16 ? sleepShades[8 - Math.abs(8 - hours)] : '#8175A9';
+}
+
+function sleepLabel(value: number) {
+  if (value >= 17) return ['Poor', 'Okay', 'Good'][value - 17] ?? 'Recorded';
+  return `${value} ${value === 1 ? 'hour' : 'hours'}`;
+}
 
 const extraCategories: Record<ExtraKind, { title: string; color: string; prompt: string; headerIcon?: string; options: { label: string; icon: string; negated?: boolean }[] }> = {
   sleep: { title: 'Sleep', color: '#8175A9', prompt: 'How did you sleep?', options: [
@@ -578,6 +588,62 @@ function DateSelector({ selectedDate, onSelect }: { selectedDate: Date; onSelect
   );
 }
 
+function SleepSlider({ value, onChange }: { value: number | undefined; onChange: (value: number | null) => void }) {
+  const [width, setWidth] = useState(0);
+  const [preview, setPreview] = useState<number | undefined>(value !== undefined && value <= 16 ? value : undefined);
+  useEffect(() => {
+    setPreview(value !== undefined && value <= 16 ? value : undefined);
+  }, [value]);
+  const valueAt = (x: number) => Math.max(0, Math.min(16, Math.round((x / Math.max(width, 1)) * 16)));
+  const showValue = (next: number | undefined) => {
+    setPreview(next);
+  };
+  const pan = Gesture.Pan().runOnJS(true).activeOffsetX([-3, 3])
+    .onUpdate(event => showValue(valueAt(event.x)))
+    .onEnd((event, success) => {
+      if (success) onChange(valueAt(event.x));
+      else showValue(value !== undefined && value <= 16 ? value : undefined);
+    });
+  const tap = Gesture.Tap().runOnJS(true).onEnd((event, success) => {
+    if (success) {
+      const next = valueAt(event.x);
+      showValue(next);
+      onChange(next);
+    }
+  });
+  const current = preview;
+  return (
+    <View style={styles.sleepSliderContainer}>
+      <View style={styles.sleepSliderHeader}>
+        <Text style={styles.sleepSliderValue}>{current === undefined ? (value === undefined ? 'Select hours' : sleepLabel(value)) : sleepLabel(current)}</Text>
+        {value !== undefined && <Pressable accessibilityRole="button" accessibilityLabel="Clear sleep entry" onPress={() => { setPreview(undefined); onChange(null); }}><Text style={styles.sleepClear}>Clear</Text></Pressable>}
+      </View>
+      <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
+        <View
+          accessibilityRole="adjustable"
+          accessibilityLabel="Hours slept"
+          accessibilityValue={{ min: 0, max: 16, now: current, text: current === undefined ? 'Not set' : sleepLabel(current) }}
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={event => {
+            const change = event.nativeEvent.actionName === 'increment' ? 1 : -1;
+            const next = Math.max(0, Math.min(16, (current ?? 8) + change));
+            showValue(next);
+            onChange(next);
+          }}
+          onLayout={event => setWidth(event.nativeEvent.layout.width)}
+          style={styles.sleepSliderTouch}
+        >
+          <View pointerEvents="none" style={styles.sleepTrack}>
+            {current !== undefined && <View style={[styles.sleepTrackFill, { width: `${current / 16 * 100}%` }]} />}
+          </View>
+          {current !== undefined && <View pointerEvents="none" style={[styles.sleepThumb, { left: `${current / 16 * 100}%` }]} />}
+        </View>
+      </GestureDetector>
+      <View style={styles.sleepSliderEnds}><Text style={styles.sleepSliderEnd}>0 h</Text><Text style={styles.sleepSliderEnd}>8 h</Text><Text style={styles.sleepSliderEnd}>16 h</Text></View>
+    </View>
+  );
+}
+
 function WellbeingCard({
   kind,
   entries,
@@ -600,7 +666,7 @@ function WellbeingCard({
   const canEdit = section === 'tracker' || selectedKey < todayKey;
   const extra = kind === 'mood' || kind === 'workout' || kind === 'water' ? undefined : extraCategories[kind];
   const title = kind === 'mood' ? 'Mood' : kind === 'workout' ? 'Workout' : kind === 'water' ? 'Water' : extra!.title;
-  const accent = kind === 'mood' ? (entry === undefined ? '#5987AC' : moodOptions[entry].color) : kind === 'workout' ? '#D78345' : kind === 'water' ? '#5796CD' : extra!.color;
+  const accent = kind === 'mood' ? (entry === undefined ? '#5987AC' : moodOptions[entry].color) : kind === 'sleep' && entry !== undefined ? sleepColor(entry) : kind === 'workout' ? '#D78345' : kind === 'water' ? '#5796CD' : extra!.color;
   const showCalendar = todayEntry !== undefined;
   const goToDay = (date: Date) => {
     if (date < minimumTaskDate || getDateKey(date) > todayKey) return;
@@ -682,9 +748,15 @@ function WellbeingCard({
         </>
       )}
       {extra && !canEdit && (
-        <Text style={styles.wellbeingPrompt}>{entry === undefined ? `No ${extra.title.toLowerCase()} entry today` : `Today: ${extra.options[entry]?.label ?? 'Recorded'}`}</Text>
+        <Text style={styles.wellbeingPrompt}>{entry === undefined ? `No ${extra.title.toLowerCase()} entry today` : `Today: ${kind === 'sleep' ? sleepLabel(entry) : extra.options[entry]?.label ?? 'Recorded'}`}</Text>
       )}
-      {extra && canEdit && (
+      {kind === 'sleep' && canEdit && (
+        <>
+          <Text style={styles.wellbeingPrompt}>How many hours did you sleep?</Text>
+          <SleepSlider key={selectedKey} value={entry} onChange={value => onChange?.(selectedKey, value)} />
+        </>
+      )}
+      {extra && kind !== 'sleep' && canEdit && (
         <>
           <Text style={styles.wellbeingPrompt}>{extra.prompt}</Text>
           <View style={styles.workoutChoices}>
@@ -722,12 +794,12 @@ function WellbeingCard({
               const value = entries[key];
               const future = key > todayKey;
               const recorded = value !== undefined;
-              const color = kind === 'mood' && value !== undefined ? moodOptions[value].color : kind === 'workout' && value === 2 ? '#B56560' : kind === 'workout' && value === 0 ? '#8E8D88' : accent;
+              const color = kind === 'mood' && value !== undefined ? moodOptions[value].color : kind === 'sleep' && value !== undefined ? sleepColor(value) : kind === 'workout' && value === 2 ? '#B56560' : kind === 'workout' && value === 0 ? '#8E8D88' : accent;
               const selected = key === selectedKey;
               return (
                 <Pressable key={key} accessibilityRole="button" accessibilityLabel={key} accessibilityState={{ selected, disabled: future || kind === 'water' }} disabled={future || kind === 'water'} onPress={() => goToDay(date)} style={styles.wellbeingCalendarCell}>
                   <View style={[styles.wellbeingCalendarDay, selected && styles.wellbeingCalendarSelected, recorded && { backgroundColor: color }, selected && recorded && styles.wellbeingRecordedSelected]}>
-                    <Text style={[styles.wellbeingCalendarText, future && styles.wellbeingFuture, recorded && styles.wellbeingRecordedText]}>{index + 1}</Text>
+                    <Text style={[styles.wellbeingCalendarText, future && styles.wellbeingFuture, recorded && styles.wellbeingRecordedText, kind === 'sleep' && value !== undefined && value <= 16 && Math.abs(value - 8) >= 4 && styles.sleepLightCalendarText]}>{index + 1}</Text>
                   </View>
                 </Pressable>
               );
@@ -865,12 +937,14 @@ export default function App() {
         const saved = JSON.parse(raw) as { version?: number; mood?: WellbeingEntry; workout?: WellbeingEntry; extra?: Partial<Record<ExtraKind, WellbeingEntry>> };
         const oldMoodScale = [0, 1, 3, 5, 6];
         const mood = saved.mood ?? {};
-        setMoodEntries(saved.version === 2 ? mood : Object.fromEntries(
+        setMoodEntries((saved.version ?? 0) >= 2 ? mood : Object.fromEntries(
           Object.entries(mood).map(([date, value]) => [date, oldMoodScale[value] ?? 3]),
         ));
         setWorkoutEntries(saved.workout ?? {});
         setExtraEntries({
-          sleep: saved.extra?.sleep ?? {},
+          sleep: (saved.version ?? 0) >= 3 ? saved.extra?.sleep ?? {} : Object.fromEntries(
+            Object.entries(saved.extra?.sleep ?? {}).map(([date, value]) => [date, value + 17]),
+          ),
           medication: saved.extra?.medication ?? {},
           period: saved.extra?.period ?? {},
           sex: saved.extra?.sex ?? {},
@@ -885,7 +959,7 @@ export default function App() {
 
   useEffect(() => {
     if (wellbeingStorage !== 'ready') return;
-    const value = JSON.stringify({ version: 2, mood: moodEntries, workout: workoutEntries, extra: extraEntries });
+    const value = JSON.stringify({ version: 3, mood: moodEntries, workout: workoutEntries, extra: extraEntries });
     wellbeingSaveQueue.current = wellbeingSaveQueue.current
       .catch(() => {})
       .then(() => AsyncStorage.setItem('revital.wellbeing.v1', value))
@@ -1333,6 +1407,16 @@ const styles = StyleSheet.create({
   wellbeingDate: { color: '#777671', fontSize: 11, fontFamily: 'JosefinSans_500Medium' },
   wellbeingArrow: { color: '#777671', fontSize: 24, lineHeight: 28, paddingHorizontal: 4 },
   wellbeingPrompt: { color: '#777671', fontSize: 12, fontFamily: 'JosefinSans_400Regular', marginTop: 12, lineHeight: 18 },
+  sleepSliderContainer: { marginTop: 12, paddingHorizontal: 8 },
+  sleepSliderHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  sleepSliderValue: { color: ink, fontSize: 14, fontFamily: 'JosefinSans_600SemiBold' },
+  sleepClear: { color: '#8175A9', fontSize: 12, fontFamily: 'JosefinSans_500Medium', paddingVertical: 4 },
+  sleepSliderTouch: { height: 42, justifyContent: 'center' },
+  sleepTrack: { height: 5, borderRadius: 3, backgroundColor: '#EDEAF2', overflow: 'hidden' },
+  sleepTrackFill: { height: 5, backgroundColor: '#8175A9', borderRadius: 3 },
+  sleepThumb: { position: 'absolute', width: 20, height: 20, marginLeft: -10, borderRadius: 10, backgroundColor: '#8175A9', borderWidth: 3, borderColor: '#FFFFFF', elevation: 2 },
+  sleepSliderEnds: { flexDirection: 'row', justifyContent: 'space-between' },
+  sleepSliderEnd: { color: muted, fontSize: 10, fontFamily: 'JosefinSans_400Regular' },
   moodChoices: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: 16, rowGap: 12 },
   moodChoice: { width: '25%', alignItems: 'center', gap: 6 },
   moodFace: { width: 41, height: 41, borderRadius: 20.5, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
@@ -1355,6 +1439,7 @@ const styles = StyleSheet.create({
   wellbeingFuture: { color: '#D3D2CE' },
   wellbeingRecordedSelected: { borderWidth: 2, borderColor: ink },
   wellbeingRecordedText: { color: '#FFFFFF' },
+  sleepLightCalendarText: { color: '#3F3851' },
   homeSections: { flexDirection: 'row', backgroundColor: '#EFEEEB', borderRadius: 14, padding: 4, marginBottom: 18 },
   homeSection: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
   homeSectionSelected: { backgroundColor: '#FFFFFF' },
