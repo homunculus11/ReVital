@@ -15,6 +15,7 @@ import {
   Modal,
   FlatList,
   Keyboard,
+  LayoutAnimation,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Platform,
@@ -24,6 +25,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  UIManager,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -36,6 +38,19 @@ const ink = '#171717';
 const muted = '#8B8A87';
 const paper = '#F8F8F6';
 const line = '#E9E8E4';
+
+if (Platform.OS === 'android') {
+  UIManager.setLayoutAnimationEnabledExperimental?.(true);
+}
+
+function animateEditorLayout() {
+  LayoutAnimation.configureNext({
+    duration: 260,
+    create: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+    update: { type: LayoutAnimation.Types.easeInEaseOut },
+    delete: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
+  });
+}
 
 type IconName = 'home' | 'plan' | 'track' | 'progress' | 'settings';
 type TabName = 'home' | 'plan' | 'track' | 'progress';
@@ -164,17 +179,19 @@ function TimeCheck({ checked, onToggle }: { checked: boolean; onToggle: () => vo
           </Svg>
         </Animated.View>
       </View>
-      <Text style={styles.taskDateLabel}>Add time</Text>
+      <Text style={styles.timeLabel}>Add time</Text>
     </Pressable>
   );
 }
 
 function TimeWheel({ value, count, label, onChange }: { value: number; count: number; label: string; onChange: (value: number) => void }) {
-  const offset = useRef(new Animated.Value(value * 36)).current;
-  const initialValue = useRef(value).current;
-  const values = useMemo(() => Array.from({ length: count }, (_, index) => index), [count]);
+  const initialIndex = useRef(count * 50 + value).current;
+  const offset = useRef(new Animated.Value(initialIndex * 36)).current;
+  const list = useRef<FlatList<number>>(null);
+  const values = useMemo(() => Array.from({ length: count * 101 }, (_, index) => index), [count]);
   return (
     <Animated.FlatList
+      ref={list}
       accessibilityLabel={label}
       data={values}
       keyExtractor={item => String(item)}
@@ -185,14 +202,22 @@ function TimeWheel({ value, count, label, onChange }: { value: number; count: nu
       decelerationRate="fast"
       nestedScrollEnabled
       getItemLayout={(_, index) => ({ length: 36, offset: 36 * index, index })}
-      contentOffset={{ x: 0, y: initialValue * 36 }}
+      initialScrollIndex={initialIndex}
       scrollEventThrottle={16}
       onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: offset } } }], {
         useNativeDriver: true,
         listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-          onChange(Math.max(0, Math.min(count - 1, Math.round(event.nativeEvent.contentOffset.y / 36))));
+          const index = Math.round(event.nativeEvent.contentOffset.y / 36);
+          onChange(((index % count) + count) % count);
         },
       })}
+      onMomentumScrollEnd={event => {
+        const index = Math.round(event.nativeEvent.contentOffset.y / 36);
+        if (index < count * 10 || index > count * 90) {
+          const current = ((index % count) + count) % count;
+          list.current?.scrollToOffset({ offset: (count * 50 + current) * 36, animated: false });
+        }
+      }}
       renderItem={({ item }) => {
         const inputRange = [(item - 1) * 36, item * 36, (item + 1) * 36];
         return (
@@ -200,7 +225,7 @@ function TimeWheel({ value, count, label, onChange }: { value: number; count: nu
             opacity: offset.interpolate({ inputRange, outputRange: [0.35, 1, 0.35], extrapolate: 'clamp' }),
             transform: [{ scale: offset.interpolate({ inputRange, outputRange: [0.82, 1, 0.82], extrapolate: 'clamp' }) }],
           }]}>
-            <Text style={styles.timeValue}>{String(item).padStart(2, '0')}</Text>
+            <Text style={styles.timeValue}>{String(item % count).padStart(2, '0')}</Text>
           </Animated.View>
         );
       }}
@@ -819,18 +844,16 @@ export default function App() {
                       placeholderTextColor="#A5A49F"
                       style={styles.taskInput}
                     />
-                    <Pressable style={styles.taskDatePicker} onPress={() => { Keyboard.dismiss(); setCalendarOpen(open => !open); }} accessibilityRole="button">
+                    <Pressable style={styles.taskDatePicker} onPress={() => { Keyboard.dismiss(); animateEditorLayout(); setCalendarOpen(open => !open); }} accessibilityRole="button" accessibilityState={{ expanded: calendarOpen }}>
                       <Text style={styles.taskDateLabel}>Date</Text>
                       <Text style={styles.taskDateValue}>{taskEditorDate.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })}  ▾</Text>
                     </Pressable>
                     {calendarOpen && (
                       <View style={styles.calendar}>
                         <View style={styles.calendarHeader}>
-                          <Pressable accessibilityLabel="Previous year" onPress={() => setCalendarMonth(d => new Date(Math.max(2027, d.getFullYear() - 1), d.getFullYear() <= 2027 ? 0 : d.getMonth(), 1))}><Text style={styles.calendarNav}>«</Text></Pressable>
                           <Pressable accessibilityLabel="Previous month" onPress={() => setCalendarMonth(d => d.getFullYear() === 2027 && d.getMonth() === 0 ? d : new Date(d.getFullYear(), d.getMonth() - 1, 1))}><Text style={styles.calendarNav}>‹</Text></Pressable>
                           <Text style={styles.calendarTitle}>{calendarMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</Text>
                           <Pressable accessibilityLabel="Next month" onPress={() => setCalendarMonth(d => new Date(d.getFullYear(), d.getMonth() + 1, 1))}><Text style={styles.calendarNav}>›</Text></Pressable>
-                          <Pressable accessibilityLabel="Next year" onPress={() => setCalendarMonth(d => new Date(d.getFullYear() + 1, d.getMonth(), 1))}><Text style={styles.calendarNav}>»</Text></Pressable>
                         </View>
                         <View style={styles.calendarGrid}>
                           {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => <Text key={index} style={styles.calendarWeekday}>{day}</Text>)}
@@ -841,15 +864,17 @@ export default function App() {
                             return <Pressable key={index} accessibilityRole="button" accessibilityLabel={getDateKey(date)} onPress={() => setTaskEditorDate(date)} style={styles.calendarCell}><View style={[styles.calendarDay, selected && styles.calendarDaySelected]}><Text style={[styles.calendarDayText, selected && styles.calendarDayTextSelected]}>{index + 1}</Text></View></Pressable>;
                           })}
                         </View>
-                        <TimeCheck checked={hasTime} onToggle={() => setHasTime(value => !value)} />
-                        {hasTime && (
-                          <View style={styles.timePicker}>
-                            <View pointerEvents="none" style={styles.timeSelection} />
-                            <TimeWheel value={hour} count={24} label="Hour" onChange={setHour} />
-                            <Text style={styles.timeSeparator}>:</Text>
-                            <TimeWheel value={minute} count={60} label="Minute" onChange={setMinute} />
-                          </View>
-                        )}
+                        <View style={styles.timeSection}>
+                          <TimeCheck checked={hasTime} onToggle={() => { animateEditorLayout(); setHasTime(value => !value); }} />
+                          {hasTime && (
+                            <View style={styles.timePicker}>
+                              <View pointerEvents="none" style={styles.timeSelection} />
+                              <TimeWheel value={hour} count={24} label="Hour" onChange={setHour} />
+                              <Text style={styles.timeSeparator}>:</Text>
+                              <TimeWheel value={minute} count={60} label="Minute" onChange={setMinute} />
+                            </View>
+                          )}
+                        </View>
                       </View>
                     )}
                     <View style={styles.modalActions}>
@@ -1019,7 +1044,9 @@ const styles = StyleSheet.create({
   calendarDaySelected: { backgroundColor: ink },
   calendarDayText: { color: ink, fontSize: 12, fontFamily: 'JosefinSans_500Medium' },
   calendarDayTextSelected: { color: '#FFFFFF' },
-  timeToggle: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
+  timeSection: { marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#F0EFEC', alignItems: 'center' },
+  timeToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', minHeight: 32 },
+  timeLabel: { color: '#383835', fontSize: 13, fontFamily: 'JosefinSans_500Medium' },
   timeCheck: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
   timeCheckOverlay: { position: 'absolute' },
   timePicker: { height: 108, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
