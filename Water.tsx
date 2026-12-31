@@ -1,0 +1,313 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+
+const units = { ml: 1, L: 1000, 'US fl oz': 29.5735295625, 'US cups': 236.5882365 };
+type Unit = keyof typeof units;
+type Drink = { name: string; percent: number; color: string; shape: string };
+function group(title: string, shape: string, items: [string, number, string][]) {
+  return { title, drinks: items.map(([name, percent, color]) => ({ name, percent, color, shape })) };
+}
+
+// Approximate water content. Recipes and brands vary.
+const groups = [
+  group('Water', 'water', [
+    ['Water', 100, '#389CE6'], ['Sparkling', 100, '#49BDD0'], ['Lemon water', 99, '#CEAE31'],
+  ]),
+  group('Hot drinks', 'mug', [
+    ['Black coffee', 99, '#73462C'], ['Espresso', 97, '#482A21'], ['Latte', 89, '#C09368'],
+    ['Cappuccino', 90, '#AA754F'], ['Black tea', 99, '#B56328'], ['Green tea', 99, '#79A341'],
+    ['Herbal tea', 99, '#BD617C'], ['Hot chocolate', 83, '#885039'], ['Matcha latte', 89, '#89AC69'],
+  ]),
+  group('Dairy & plant drinks', 'bottle', [
+    ['Milk', 88, '#7298BA'], ['Skim milk', 91, '#64B6BA'], ['Chocolate milk', 83, '#AD7659'],
+    ['Oat milk', 90, '#C3A067'], ['Soy milk', 92, '#9DA55B'], ['Almond milk', 96, '#BD905E'],
+    ['Kefir', 88, '#9186BD'], ['Yogurt drink', 82, '#C67593'], ['Milkshake', 70, '#DF8196'],
+  ]),
+  group('Juices & smoothies', 'straw', [
+    ['Orange juice', 88, '#F59A21'], ['Apple juice', 88, '#E0AF37'], ['Grape juice', 84, '#8754A5'],
+    ['Pineapple juice', 86, '#E9B627'], ['Tomato juice', 94, '#DF5342'], ['Coconut water', 95, '#65B494'],
+    ['Berry smoothie', 80, '#BD4378'], ['Green smoothie', 85, '#67A958'], ['Lemonade', 90, '#D7BE32'],
+  ]),
+  group('Cold drinks', 'can', [
+    ['Cola', 89, '#924E3F'], ['Diet cola', 99, '#536779'], ['Orange soda', 89, '#EF8130'],
+    ['Iced tea', 92, '#BD7938'], ['Iced coffee', 95, '#986449'], ['Energy drink', 89, '#9254CA'],
+    ['Sports drink', 94, '#238ACB'], ['Kombucha', 95, '#C38B39'], ['Protein shake', 85, '#6573AD'],
+  ]),
+  group('Alcoholic drinks', 'stem', [
+    ['Beer', 92, '#D9A032'], ['Cider', 89, '#CC8033'], ['Red wine', 86, '#9C3450'],
+    ['White wine', 86, '#C6AF67'], ['Champagne', 87, '#B6A65A'], ['Spirits', 60, '#A56C43'],
+  ]),
+];
+
+function DrinkIcon({ drink }: { drink: Drink }) {
+  const { shape, color } = drink;
+  return (
+    <Svg width={36} height={36} viewBox="0 0 36 36" fill="none">
+      {shape === 'water' && <Path d="M18 2Q6 16 6 22a12 12 0 0 0 24 0Q30 16 18 2" fill={color} />}
+      {shape === 'mug' && <>
+        <Path d="M25 15h3a6 6 0 0 1 0 12h-4M12 9q-3-3 0-6m7 6q-3-3 0-6" stroke={color} strokeWidth={2.5} strokeLinecap="round" />
+        <Path d="M4 12h23v11q0 9-10 9h-3Q4 32 4 23Z" fill={color} />
+      </>}
+      {shape === 'bottle' && <>
+        <Rect x={12} y={2} width={12} height={4} rx={1.5} fill={color} />
+        <Path d="M13 8h10q0 4 5 9v13q0 4-4 4H12q-4 0-4-4V17q5-5 5-9" fill={color} />
+        <Path d="M8 18h20v9H8Z" fill="white" opacity={0.6} />
+      </>}
+      {shape === 'straw' && <>
+        <Path d="M19 18 24 4h6" stroke={color} strokeWidth={3} strokeLinecap="round" />
+        <Path d="M6 10h24l-4 23H10Z" fill={color} />
+        <Path d="M7 14h22" stroke="white" opacity={0.7} strokeWidth={2} />
+      </>}
+      {shape === 'can' && <>
+        <Rect x={8} y={5} width={20} height={28} rx={5} fill={color} />
+        <Path d="M11 3h14" stroke={color} strokeWidth={2} strokeLinecap="round" />
+        <Path d="M8 18q9 4 20-6v6q-10 9-20 6Z" fill="white" opacity={0.6} />
+      </>}
+      {shape === 'stem' && <>
+        <Path d="M8 4h20l1 9a11 11 0 0 1-22 0Z" fill={color} />
+        <Path d="M18 22v10m-6 0h12" stroke={color} strokeWidth={2.5} strokeLinecap="round" />
+      </>}
+      <Path d={shape === 'stem' ? 'M11 10v4' : 'M13 20v5'} stroke="white" strokeWidth={2.5} opacity={0.65} strokeLinecap="round" />
+      {drink.name === 'Sparkling' && <Circle cx={27} cy={8} r={3} fill={color} />}
+    </Svg>
+  );
+}
+
+type Log = { drink: Drink; ml: number; timestamp: number };
+type WaterData = { goal: number; unit: Unit; days: Record<string, Log[]> };
+const storageKey = 'revital.water.v1';
+const initial: WaterData = { goal: 2000, unit: 'ml', days: {} };
+const waterMl = (log: Log) => log.ml * log.drink.percent / 100;
+
+function display(ml: number, unit: Unit) {
+  return String(Number((ml / units[unit]).toFixed(unit === 'ml' ? 0 : unit === 'L' ? 3 : 2)));
+}
+
+export function WaterPage({ water, day, picking, close }: {
+  water: ReturnType<typeof useWater>; day: string; picking: boolean; close: () => void;
+}) {
+  const { data, setData, totals, status, failed } = water;
+  const [goalMode, setGoalMode] = useState(false);
+  const [drink, setDrink] = useState<Drink>();
+  const [unit, setUnit] = useState(data.unit);
+  const [amount, setAmount] = useState('');
+  const [exactMl, setExactMl] = useState<number>();
+  const ml = exactMl ?? Number(amount.replace(',', '.')) * units[unit];
+  const valid = Number.isFinite(ml) && ml >= 1 && ml <= 100000;
+  const total = totals[day] ?? 0;
+  const fraction = total / data.goal;
+  const logs = data.days[day] ?? [];
+  const format = (value: number) => display(value, data.unit) + ' ' + data.unit;
+  function editVolume(value: number, nextUnit: Unit) {
+    setUnit(nextUnit);
+    setExactMl(value);
+    setAmount(display(value, nextUnit));
+  }
+  function dismiss() {
+    setGoalMode(false);
+    setDrink(undefined);
+    close();
+  }
+  function save() {
+    if (!valid) return;
+    if (goalMode) {
+      setData(prev => ({ ...prev, goal: ml, unit }));
+    } else if (drink) {
+      const log = { drink, ml, timestamp: Date.now() };
+      setData(prev => ({ ...prev, days: { ...prev.days, [day]: [log, ...(prev.days[day] ?? [])] } }));
+    }
+    dismiss();
+  }
+  if (status !== 'ready') return <Text style={s.notice}>{status === 'loading' ? 'Loading drinks…' : 'Couldn’t load your drinks. Reopen ReVital to try again.'}</Text>;
+  return (
+    <>
+      <ScrollView contentContainerStyle={s.page} showsVerticalScrollIndicator={false}>
+        <View style={s.row}>
+          <Text style={s.title}>Water</Text>
+          <Pressable style={s.pill} onPress={() => { editVolume(data.goal, data.unit); setGoalMode(true); }}>
+            <Text style={s.label}>Goal · {format(data.goal)}</Text>
+          </Pressable>
+        </View>
+        {failed && <Text style={s.notice}>Couldn’t save your changes on this device.</Text>}
+        <Glass fraction={fraction} />
+        <Text style={s.total}>{format(total)}</Text>
+        <Text style={s.summary}>{Math.floor(fraction * 100)}%  ·  {total >= data.goal ? 'Goal reached' : format(data.goal - total) + ' left'}</Text>
+        <Text style={s.heading}>Today’s drinks</Text>
+        {!logs.length && <Text style={s.small}>Tap + to log your first drink.</Text>}
+        {logs.map(log => (
+          <View style={[s.row, s.log]} key={log.timestamp}>
+            <DrinkIcon drink={log.drink} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.label}>{log.drink.name}</Text>
+              <Text style={s.small}>{format(log.ml)} · {new Date(log.timestamp).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</Text>
+            </View>
+            <Text style={s.label}>+{format(waterMl(log))}</Text>
+            <Pressable hitSlop={8} accessibilityLabel={'Remove ' + log.drink.name} onPress={() => setData(prev => ({
+              ...prev, days: { ...prev.days, [day]: prev.days[day].filter(item => item !== log) },
+            }))}><Text style={s.close}>×</Text></Pressable>
+          </View>
+        ))}
+      </ScrollView>
+      <Modal transparent animationType="slide" visible={picking || goalMode} onRequestClose={drink ? () => setDrink(undefined) : dismiss}>
+        <KeyboardAvoidingView behavior="height" style={s.backdrop}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} />
+          <View style={s.sheet}>
+            <View style={s.row}>
+              {drink && <Pressable accessibilityLabel="Back to drinks" onPress={() => setDrink(undefined)}><Text style={s.close}>‹</Text></Pressable>}
+              <Text style={[s.title, { flex: 1 }]}>{goalMode ? 'Daily water goal' : drink?.name ?? 'Add a drink'}</Text>
+              <Pressable hitSlop={8} accessibilityLabel="Close" onPress={dismiss}><Text style={s.close}>×</Text></Pressable>
+            </View>
+            <ScrollView key={drink?.name ?? 'list'} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              {goalMode || drink ? (
+                <>
+                  <TextInput accessibilityLabel={goalMode ? 'Daily goal' : 'Serving size'} keyboardType="decimal-pad" selectTextOnFocus
+                    value={amount} style={s.input} onChangeText={text => { setAmount(text); setExactMl(undefined); }} />
+                  <View style={s.row}>
+                    {(Object.keys(units) as Unit[]).map(u => (
+                      <Pressable key={u} style={[s.chip, unit === u && s.active]} onPress={() => {
+                        if (valid) editVolume(ml, u);
+                        else setUnit(u);
+                      }}><Text style={[s.label, unit === u && s.white]}>{u}</Text></Pressable>
+                    ))}
+                  </View>
+                  <View style={s.row}>
+                    {(goalMode ? [1500, 2000, 2500] : [150, 250, 500]).map(size => (
+                      <Pressable key={size} style={s.chip} onPress={() => editVolume(size, unit)}>
+                        <Text style={s.label}>{display(size, unit)}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                  <Text style={s.summary}>{!valid ? 'Enter a volume from 1 to 100,000 ml' : goalMode ? 'Use this unit on the Water page' : 'Estimated water · ' + format(ml * drink!.percent / 100)}</Text>
+                  <Pressable disabled={!valid} style={[s.save, !valid && { opacity: 0.4 }]} onPress={save}>
+                    <Text style={[s.label, s.white]}>{goalMode ? 'Save goal' : 'Add drink'}</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <>
+                  <Text style={s.small}>Water percentages are estimates and vary by recipe.</Text>
+                  {groups.map(category => (
+                    <View key={category.title}>
+                      <Text style={s.heading}>{category.title}</Text>
+                      <View style={s.grid}>
+                        {category.drinks.map(item => (
+                          <Pressable key={item.name} style={({ pressed }) => [s.tile, pressed && { opacity: 0.5 }]}
+                            onPress={() => { editVolume(250, data.unit); setDrink(item); }}>
+                            <DrinkIcon drink={item} />
+                            <Text style={[s.label, { textAlign: 'center' }]}>{item.name}</Text>
+                            <Text style={s.small}>{item.percent}% water</Text>
+                          </Pressable>
+                        ))}
+                      </View>
+                    </View>
+                  ))}
+                </>
+              )}
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+    </>
+  );
+}
+
+export function useWater() {
+  const [data, setData] = useState(initial);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [failed, setFailed] = useState(false);
+  const queue = useRef(Promise.resolve());
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(storageKey).then(raw => {
+      if (!active) return;
+      if (raw) setData(JSON.parse(raw));
+      setStatus('ready');
+    }).catch(() => { if (active) setStatus('error'); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (status !== 'ready') return;
+    queue.current = queue.current.then(() => AsyncStorage.setItem(storageKey, JSON.stringify(data)))
+      .then(() => setFailed(false)).catch(() => setFailed(true));
+  }, [data, status]);
+  const totals = useMemo(() => Object.fromEntries(Object.entries(data.days)
+    .filter(([, logs]) => logs.length)
+    .map(([day, logs]) => [day, logs.reduce((sum, log) => sum + waterMl(log), 0)])), [data.days]);
+  return { data, setData, totals, status, failed };
+}
+
+function Glass({ fraction }: { fraction: number }) {
+  const level = useRef(new Animated.Value(0)).current;
+  const wave = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const fill = Animated.timing(level, { toValue: Math.min(1, fraction), duration: 750, easing: Easing.inOut(Easing.cubic), useNativeDriver: true });
+    fill.start();
+    return () => fill.stop();
+  }, [fraction, level]);
+  useEffect(() => {
+    const motion = Animated.loop(Animated.timing(wave, { toValue: -200, duration: 3700, easing: Easing.linear, useNativeDriver: true, isInteraction: false }));
+    motion.start();
+    return () => motion.stop();
+  }, [wave]);
+  return (
+    <View style={s.glass}>
+      <Animated.View style={{ width: 400, transform: [{ translateY: level.interpolate({ inputRange: [0, 1], outputRange: [210, 29] }) }, { translateX: wave }] }}>
+        <Svg width={400} height={220}>
+          <Defs><LinearGradient id="blue" x1="0" y1="0" x2="0" y2="100%">
+            <Stop offset="0" stopColor="#56BCF8" /><Stop offset="1" stopColor="#226FE1" />
+          </LinearGradient></Defs>
+          <Path d="M0 7q50-11 100 0t100 0t100 0t100 0v215H0Z" fill="#93DCFF" />
+          <Path d="M0 10q50 12 100 0t100 0t100 0t100 0v215H0Z" fill="url(#blue)" />
+        </Svg>
+      </Animated.View>
+      <Svg width={200} height={240} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id="glassEdge" x1="0%" y1="0%" x2="100%" y2="0%">
+            <Stop offset="0" stopColor="#BAD1E0" />
+            <Stop offset="0.15" stopColor="#FFFFFF" />
+            <Stop offset="0.55" stopColor="#DCEBF4" />
+            <Stop offset="0.88" stopColor="#FFFFFF" />
+            <Stop offset="1" stopColor="#AAC6DA" />
+          </LinearGradient>
+        </Defs>
+        {/* Cut out the interior so the moving water follows the taper. */}
+        <Path fillRule="evenodd" fill="#F8F8F6" d="M0 0H200V240H0Z M26 19H174L157 193Q155 205 144 207Q100 213 56 207Q45 205 43 193Z" />
+        <Ellipse cx="100" cy="218" rx="66" ry="6" fill="#E5EAEC" />
+        <Path fillRule="evenodd" fill="url(#glassEdge)" d="M20 19H180L162 197Q160 213 146 215Q100 222 54 215Q40 213 38 197Z M26 19H174L157 193Q155 205 144 207Q100 213 56 207Q45 205 43 193Z" />
+        <Path d="M20 19L38 197Q40 213 54 215Q100 222 146 215Q160 213 162 197L180 19" stroke="#A6C0D0" strokeWidth="1.6" fill="none" />
+        <Path d="M35 36L44 129" stroke="white" strokeOpacity="0.55" strokeWidth="5" strokeLinecap="round" />
+        <Path d="M161 62L151 164" stroke="white" strokeOpacity="0.38" strokeWidth="2" strokeLinecap="round" />
+        <Ellipse cx="100" cy="19" rx="80" ry="10" fill="#FDFEFE" stroke="#A6C0D0" strokeWidth="1.6" />
+        <Ellipse cx="100" cy="19" rx="74" ry="6.5" fill="#DAEBF4" />
+      </Svg>
+    </View>
+  );
+}
+
+const bold = 'JosefinSans_600SemiBold';
+const medium = 'JosefinSans_500Medium';
+const s = StyleSheet.create({
+  page: { padding: 25, paddingBottom: 48 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  title: { fontSize: 24, fontFamily: bold, color: '#171717' },
+  pill: { paddingHorizontal: 14, paddingVertical: 12, backgroundColor: '#E4EFF9', borderRadius: 20 },
+  label: { fontSize: 13, fontFamily: medium, color: '#263745' },
+  small: { fontSize: 11, fontFamily: medium, color: '#67737C', marginTop: 4 },
+  notice: { margin: 18, fontFamily: medium, color: '#994343' },
+  glass: { width: 200, height: 240, alignSelf: 'center', overflow: 'hidden', backgroundColor: '#E9F3F9', marginVertical: 18 },
+  total: { textAlign: 'center', fontSize: 34, fontFamily: bold, color: '#171717' },
+  summary: { textAlign: 'center', fontSize: 14, fontFamily: medium, color: '#51687B', marginTop: 10 },
+  heading: { fontSize: 18, fontFamily: bold, marginTop: 25, marginBottom: 10, color: '#171717' },
+  log: { padding: 12, backgroundColor: 'white', borderRadius: 16, marginBottom: 8 },
+  close: { fontSize: 26, color: '#65717A', paddingHorizontal: 5 },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#17171755' },
+  sheet: { maxHeight: '86%', backgroundColor: '#F8F8F6', padding: 20, paddingBottom: 32, borderTopLeftRadius: 26, borderTopRightRadius: 26, gap: 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 9 },
+  tile: { width: '32%', paddingVertical: 13, paddingHorizontal: 3, borderRadius: 16, backgroundColor: 'white', alignItems: 'center', gap: 4 },
+  input: { fontSize: 32, textAlign: 'center', fontFamily: bold, color: '#171717', padding: 14, backgroundColor: 'white', borderRadius: 14 },
+  chip: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44, marginTop: 10, borderRadius: 12, backgroundColor: 'white' },
+  active: { backgroundColor: '#276FAF' },
+  white: { color: 'white' },
+  save: { backgroundColor: '#171717', borderRadius: 15, alignItems: 'center', padding: 18, marginTop: 20 },
+});

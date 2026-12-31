@@ -1,5 +1,6 @@
 import 'react-native-gesture-handler';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { WaterPage, useWater } from './Water';
 import { useFonts } from 'expo-font';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
@@ -11,6 +12,7 @@ import {
 } from '@expo-google-fonts/josefin-sans';
 import {
   Animated,
+  AppState,
   BackHandler,
   Easing,
   KeyboardAvoidingView,
@@ -353,11 +355,11 @@ function TimeWheel({ value, count, label, onChange }: { value: number; count: nu
   );
 }
 
-function AddTaskButton({ onPress }: { onPress: () => void }) {
+function AddTaskButton({ onPress, label }: { onPress: () => void; label: string }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Add task"
+      accessibilityLabel={label}
       onPress={onPress}
       style={styles.addTaskButton}
     >
@@ -831,7 +833,7 @@ function WellbeingCard({
           <Text style={styles.wellbeingPrompt}>{todayEntry === undefined ? `No ${extra.title.toLowerCase()} entry today` : `Today: ${kind === 'sleep' ? sleepLabel(todayEntry) : kind === 'screenTime' ? durationLabel(todayEntry) : extra.options[todayEntry]?.label ?? 'Recorded'}`}</Text>
         )}
       </ExpandableSection>
-      {kind === 'water' && <Text style={styles.wellbeingPrompt}>Your water tracker will appear here.</Text>}
+      {kind === 'water' && <Text style={styles.wellbeingPrompt}>Today · {Math.round(todayEntry ?? 0)} ml</Text>}
       {section === 'wellbeing' && (
         <View style={styles.wellbeingHistory}>
           <View style={styles.wellbeingHistoryHeader}>
@@ -882,7 +884,7 @@ function BottomNavigation({
   const items: { name: TabName; label: string }[] = [
     { name: 'home', label: 'Home' },
     { name: 'plan', label: 'Wellbeing' },
-    { name: 'track', label: 'Track' },
+    { name: 'track', label: 'Water' },
     { name: 'progress', label: 'Progress' },
   ];
   const sliderPosition = useRef(new Animated.Value(0)).current;
@@ -922,7 +924,7 @@ function BottomNavigation({
     <View style={styles.bottomNav}>
       {items.slice(0, 2).map(renderItem)}
       <View style={styles.addTaskSlot}>
-        <AddTaskButton onPress={onAddTask} />
+        <AddTaskButton onPress={onAddTask} label={activeTab === 'track' ? 'Add drink' : 'Add task'} />
       </View>
       {items.slice(2).map(renderItem)}
       <Animated.View
@@ -943,12 +945,30 @@ export default function App() {
   const [moodEntries, setMoodEntries] = useState<WellbeingEntry>({});
   const [workoutEntries, setWorkoutEntries] = useState<WellbeingEntry>({});
   const [extraEntries, setExtraEntries] = useState<Record<ExtraKind, WellbeingEntry>>({ sleep: {}, medication: {}, period: {}, sex: {}, screenTime: {} });
-  const [waterEntries] = useState<WellbeingEntry>({});
+  const water = useWater();
+  const [pickingDrink, setPickingDrink] = useState(false);
+  const waterEntries = water.totals;
   const [enabledCategories, setEnabledCategories] = useState<CategoryKind[]>(defaultCategories);
   const [wellbeingStorage, setWellbeingStorage] = useState<'loading' | 'ready' | 'error'>('loading');
   const [wellbeingSaveError, setWellbeingSaveError] = useState(false);
   const wellbeingSaveQueue = useRef<Promise<void>>(Promise.resolve());
-  const wellbeingToday = getWellbeingToday();
+  const [wellbeingToday, setWellbeingToday] = useState(getWellbeingToday);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    function refreshDay() {
+      clearTimeout(timer);
+      const now = new Date();
+      const midnight = addDays(now, 1);
+      midnight.setHours(0, 0, 0, 0);
+      setWellbeingToday(getWellbeingToday());
+      timer = setTimeout(refreshDay, midnight.getTime() - now.getTime() + 100);
+    }
+    refreshDay();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') refreshDay();
+    });
+    return () => { subscription.remove(); clearTimeout(timer); };
+  }, []);
   const taskScrollRef = useAnimatedRef<AnimatedView.ScrollView>();
   const viewport = useAnimatedRef<View>();
   const taskListRef = useAnimatedRef<View>();
@@ -1365,13 +1385,15 @@ export default function App() {
               <Text style={styles.wellbeingError}>{wellbeingStorage === 'loading' ? 'Loading your entries…' : 'Couldn’t load your entries. Restart the app to try again.'}</Text>
             )}
           </ScrollView>
+        ) : activeTab === 'track' ? (
+          <WaterPage water={water} day={getDateKey(wellbeingToday)} picking={pickingDrink} close={() => setPickingDrink(false)} />
         ) : (
           <View style={styles.blankPage} />
         )}
         {!settingsOpen && <BottomNavigation
           activeTab={activeTab}
           onSelect={tab => { setMenu(null); setActiveTab(tab); }}
-          onAddTask={openNewTask}
+          onAddTask={activeTab === 'track' ? () => setPickingDrink(true) : openNewTask}
         />}
         {menu && selectedMenuTask && (
           <View
