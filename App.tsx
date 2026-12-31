@@ -698,12 +698,16 @@ function WellbeingCard({
   onChange,
   today,
   section,
+  waterGoal,
+  waterUnit,
 }: {
   kind: CategoryKind;
   entries: WellbeingEntry;
   onChange?: (date: string, value: number | null) => void;
   today: Date;
   section: 'wellbeing' | 'tracker';
+  waterGoal: number;
+  waterUnit: 'ml' | 'oz';
 }) {
   const [selectedDay, setSelectedDay] = useState(() => new Date(today));
   const [editingDay, setEditingDay] = useState(false);
@@ -833,7 +837,7 @@ function WellbeingCard({
           <Text style={styles.wellbeingPrompt}>{todayEntry === undefined ? `No ${extra.title.toLowerCase()} entry today` : `Today: ${kind === 'sleep' ? sleepLabel(todayEntry) : kind === 'screenTime' ? durationLabel(todayEntry) : extra.options[todayEntry]?.label ?? 'Recorded'}`}</Text>
         )}
       </ExpandableSection>
-      {kind === 'water' && <Text style={styles.wellbeingPrompt}>Today · {Math.round(todayEntry ?? 0)} ml</Text>}
+      {kind === 'water' && <Text style={styles.wellbeingPrompt}>Today: {Number(((todayEntry ?? 0) / (waterUnit === 'oz' ? 29.5735295625 : 1)).toFixed(waterUnit === 'oz' ? 2 : 0))} {waterUnit}</Text>}
       {section === 'wellbeing' && (
         <View style={styles.wellbeingHistory}>
           <View style={styles.wellbeingHistoryHeader}>
@@ -850,7 +854,9 @@ function WellbeingCard({
               const value = entries[key];
               const future = key > todayKey;
               const recorded = value !== undefined;
-              const color = kind === 'mood' && value !== undefined ? moodOptions[value].color : kind === 'sleep' && value !== undefined ? sleepColor(value) : kind === 'screenTime' && value !== undefined ? screenTimeColor(value) : kind === 'workout' && value === 2 ? '#B56560' : kind === 'workout' && value === 0 ? '#8E8D88' : accent;
+              const waterProgress = Math.max(0, Math.min(1, (value ?? 0) / waterGoal));
+              const waterColor = `rgb(${Math.round(221 - 142 * waterProgress)}, ${Math.round(239 - 89 * waterProgress)}, ${Math.round(250 - 45 * waterProgress)})`;
+              const color = kind === 'water' ? waterColor : kind === 'mood' && value !== undefined ? moodOptions[value].color : kind === 'sleep' && value !== undefined ? sleepColor(value) : kind === 'screenTime' && value !== undefined ? screenTimeColor(value) : kind === 'workout' && value === 2 ? '#B56560' : kind === 'workout' && value === 0 ? '#8E8D88' : accent;
               const selected = editingDay && key === selectedKey;
               return (
                 <Pressable key={key} accessibilityRole="button" accessibilityLabel={key} accessibilityHint={selected ? 'Close entry' : 'Edit entry'} accessibilityState={{ selected, disabled: future || kind === 'water' }} disabled={future || kind === 'water'} onPress={() => goToDay(date)} style={styles.wellbeingCalendarCell}>
@@ -860,7 +866,7 @@ function WellbeingCard({
                         <Circle cx="14.5" cy="14.5" r="14.5" fill={recorded ? color : '#F0F0ED'} />
                       </Svg>
                     )}
-                    <Text style={[styles.wellbeingCalendarText, future && styles.wellbeingFuture, recorded && styles.wellbeingRecordedText, kind === 'sleep' && value !== undefined && value <= 16 && Math.abs(value - 8) >= 4 && styles.sleepLightCalendarText, kind === 'screenTime' && value !== undefined && value < 18 && styles.screenTimeLightCalendarText]}>{index + 1}</Text>
+                    <Text style={[styles.wellbeingCalendarText, future && styles.wellbeingFuture, recorded && styles.wellbeingRecordedText, kind === 'water' && waterProgress < 0.55 && styles.sleepLightCalendarText, kind === 'sleep' && value !== undefined && value <= 16 && Math.abs(value - 8) >= 4 && styles.sleepLightCalendarText, kind === 'screenTime' && value !== undefined && value < 18 && styles.screenTimeLightCalendarText]}>{index + 1}</Text>
                   </View>
                 </Pressable>
               );
@@ -1378,7 +1384,7 @@ export default function App() {
                     else if (kind === 'workout') setWorkoutEntries(current => updateWellbeingEntry(current, date, value));
                     else setExtraEntries(current => ({ ...current, [kind]: updateWellbeingEntry(current[kind], date, value) }));
                   };
-                  return <WellbeingCard key={`${kind}-${wellbeingSection}`} section={wellbeingSection} kind={kind} entries={entries} today={wellbeingToday} onChange={onChange} />;
+                  return <WellbeingCard key={`${kind}-${wellbeingSection}`} section={wellbeingSection} kind={kind} entries={entries} today={wellbeingToday} onChange={onChange} waterGoal={water.data.goal} waterUnit={water.data.unit} />;
                 })}
               </>
             ) : (

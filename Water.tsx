@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
-const units = { ml: 1, L: 1000, 'US fl oz': 29.5735295625, 'US cups': 236.5882365 };
+const units = { ml: 1, oz: 29.5735295625 };
 type Unit = keyof typeof units;
 type Drink = { name: string; percent: number; color: string; shape: string };
 function group(title: string, shape: string, items: [string, number, string][]) {
@@ -82,7 +82,7 @@ const initial: WaterData = { goal: 2000, unit: 'ml', days: {} };
 const waterMl = (log: Log) => log.ml * log.drink.percent / 100;
 
 function display(ml: number, unit: Unit) {
-  return String(Number((ml / units[unit]).toFixed(unit === 'ml' ? 0 : unit === 'L' ? 3 : 2)));
+  return String(Number((ml / units[unit]).toFixed(unit === 'ml' ? 0 : 2)));
 }
 
 export function WaterPage({ water, day, picking, close }: {
@@ -126,13 +126,13 @@ export function WaterPage({ water, day, picking, close }: {
       <ScrollView contentContainerStyle={s.page} showsVerticalScrollIndicator={false}>
         <View style={s.row}>
           <Text style={s.title}>Water</Text>
-          <Pressable style={s.pill} onPress={() => { editVolume(data.goal, data.unit); setGoalMode(true); }}>
-            <Text style={s.label}>Goal · {format(data.goal)}</Text>
-          </Pressable>
         </View>
         {failed && <Text style={s.notice}>Couldn’t save your changes on this device.</Text>}
         <Glass fraction={fraction} />
-        <Text style={s.total}>{format(total)}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Change daily water goal" onPress={() => { editVolume(data.goal, data.unit); setGoalMode(true); }}>
+          <Text style={s.total}>{display(total, data.unit)} <Text style={{ color: '#9A9A96' }}>/ {format(data.goal)}</Text></Text>
+          <Text style={[s.small, { textAlign: 'center' }]}>Tap to edit goal</Text>
+        </Pressable>
         <Text style={s.summary}>{Math.floor(fraction * 100)}%  ·  {total >= data.goal ? 'Goal reached' : format(data.goal - total) + ' left'}</Text>
         <Text style={s.heading}>Today’s drinks</Text>
         {!logs.length && <Text style={s.small}>Tap + to log your first drink.</Text>}
@@ -172,28 +172,20 @@ export function WaterPage({ water, day, picking, close }: {
                       }}><Text style={[s.label, unit === u && s.white]}>{u}</Text></Pressable>
                     ))}
                   </View>
-                  <View style={s.row}>
-                    {(goalMode ? [1500, 2000, 2500] : [150, 250, 500]).map(size => (
-                      <Pressable key={size} style={s.chip} onPress={() => editVolume(size, unit)}>
-                        <Text style={s.label}>{display(size, unit)}</Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                  <Text style={s.summary}>{!valid ? 'Enter a volume from 1 to 100,000 ml' : goalMode ? 'Use this unit on the Water page' : 'Estimated water · ' + format(ml * drink!.percent / 100)}</Text>
+                  {(!valid || !goalMode) && <Text style={s.summary}>{!valid ? 'Enter a volume from 1 to 100,000 ml' : 'Estimated water · ' + format(ml * drink!.percent / 100)}</Text>}
                   <Pressable disabled={!valid} style={[s.save, !valid && { opacity: 0.4 }]} onPress={save}>
                     <Text style={[s.label, s.white]}>{goalMode ? 'Save goal' : 'Add drink'}</Text>
                   </Pressable>
                 </>
               ) : (
                 <>
-                  <Text style={s.small}>Water percentages are estimates and vary by recipe.</Text>
                   {groups.map(category => (
                     <View key={category.title}>
                       <Text style={s.heading}>{category.title}</Text>
                       <View style={s.grid}>
                         {category.drinks.map(item => (
                           <Pressable key={item.name} style={({ pressed }) => [s.tile, pressed && { opacity: 0.5 }]}
-                            onPress={() => { editVolume(250, data.unit); setDrink(item); }}>
+                            onPress={() => { setUnit(data.unit); setExactMl(undefined); setAmount(''); setDrink(item); }}>
                             <DrinkIcon drink={item} />
                             <Text style={[s.label, { textAlign: 'center' }]}>{item.name}</Text>
                             <Text style={s.small}>{item.percent}% water</Text>
@@ -221,7 +213,10 @@ export function useWater() {
     let active = true;
     AsyncStorage.getItem(storageKey).then(raw => {
       if (!active) return;
-      if (raw) setData(JSON.parse(raw));
+      if (raw) {
+        const saved = JSON.parse(raw);
+        setData({ ...saved, unit: saved.unit === 'US fl oz' || saved.unit === 'US cups' || saved.unit === 'oz' ? 'oz' : 'ml' });
+      }
       setStatus('ready');
     }).catch(() => { if (active) setStatus('error'); });
     return () => { active = false; };
