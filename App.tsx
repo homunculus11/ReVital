@@ -609,9 +609,10 @@ export default function App() {
   const [menu, setMenu] = useState<{ id: string; top: number; right: number } | null>(null);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [taskEditorTitle, setTaskEditorTitle] = useState('');
-  const [taskEditorDate, setTaskEditorDate] = useState(minimumTaskDate);
+  const [taskEditorDate, setTaskEditorDate] = useState<Date | null>(minimumTaskDate);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(minimumTaskDate);
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [hasTime, setHasTime] = useState(false);
   const [hour, setHour] = useState(9);
   const [minute, setMinute] = useState(0);
@@ -640,6 +641,7 @@ export default function App() {
     setTaskEditorDate(selectedDate);
     setCalendarMonth(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
     setCalendarOpen(false);
+    setMonthPickerOpen(false);
     setHasTime(false);
     setHour(9);
     setMinute(0);
@@ -672,6 +674,7 @@ export default function App() {
     const date = new Date(`${selectedMenuTask.date}T12:00:00`);
     setCalendarMonth(new Date(date.getFullYear(), date.getMonth(), 1));
     setCalendarOpen(false);
+    setMonthPickerOpen(false);
     setHasTime(Boolean(selectedMenuTask.time));
     const [savedHour, savedMinute] = (selectedMenuTask.time ?? '09:00').split(':').map(Number);
     setHour(savedHour);
@@ -682,7 +685,7 @@ export default function App() {
 
   const saveTask = () => {
     const title = taskEditorTitle.trim();
-    if (!title) return;
+    if (!title || !taskEditorDate) return;
     const time = hasTime ? `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` : undefined;
     if (editingTaskId) {
       setTasks((currentTasks) => currentTasks.map((task) => task.id === editingTaskId ? { ...task, title, date: getDateKey(taskEditorDate), time } : task));
@@ -871,21 +874,38 @@ export default function App() {
                     />
                     <Pressable style={styles.taskDatePicker} onPress={() => { Keyboard.dismiss(); setCalendarOpen(open => !open); }} accessibilityRole="button" accessibilityState={{ expanded: calendarOpen }}>
                       <Text style={styles.taskDateLabel}>Date</Text>
-                      <Text style={styles.taskDateValue}>{taskEditorDate.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })}  ▾</Text>
+                      <Text style={styles.taskDateValue}>{taskEditorDate ? taskEditorDate.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' }) : 'Select a date'}  ▾</Text>
                     </Pressable>
                     <ExpandableSection open={calendarOpen}>
                       <View style={styles.calendar}>
                         <View style={styles.calendarHeader}>
-                          <Pressable accessibilityLabel="Previous month" onPress={() => setCalendarMonth(d => d.getFullYear() === 2027 && d.getMonth() === 0 ? d : new Date(d.getFullYear(), d.getMonth() - 1, 1))}><Text style={styles.calendarNav}>‹</Text></Pressable>
-                          <Text style={styles.calendarTitle}>{calendarMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</Text>
-                          <Pressable accessibilityLabel="Next month" onPress={() => setCalendarMonth(d => new Date(d.getFullYear(), d.getMonth() + 1, 1))}><Text style={styles.calendarNav}>›</Text></Pressable>
+                          <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Previous year' : 'Previous month'} disabled={calendarMonth.getFullYear() === 2027 && (monthPickerOpen || calendarMonth.getMonth() === 0)} onPress={() => setCalendarMonth(d => monthPickerOpen ? new Date(d.getFullYear() - 1, d.getMonth(), 1) : new Date(d.getFullYear(), d.getMonth() - 1, 1))}><Text style={[styles.calendarNav, calendarMonth.getFullYear() === 2027 && (monthPickerOpen || calendarMonth.getMonth() === 0) && styles.calendarNavDisabled]}>‹</Text></Pressable>
+                          <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Show days' : 'Choose month and year'} accessibilityState={{ expanded: monthPickerOpen }} onPress={() => { if (!monthPickerOpen) setTaskEditorDate(null); setMonthPickerOpen(open => !open); }}>
+                            <Text style={styles.calendarTitle}>{monthPickerOpen ? calendarMonth.getFullYear() : calendarMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}  ▾</Text>
+                          </Pressable>
+                          <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Next year' : 'Next month'} onPress={() => setCalendarMonth(d => monthPickerOpen ? new Date(d.getFullYear() + 1, d.getMonth(), 1) : new Date(d.getFullYear(), d.getMonth() + 1, 1))}><Text style={styles.calendarNav}>›</Text></Pressable>
                         </View>
+                        {monthPickerOpen ? (
+                          <View style={styles.monthGrid}>
+                            {Array.from({ length: 12 }, (_, month) => {
+                              const selected = month === calendarMonth.getMonth();
+                              const label = new Date(calendarMonth.getFullYear(), month, 1).toLocaleDateString(undefined, { month: 'short' });
+                              return (
+                                <Pressable key={month} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} style={styles.monthCell} onPress={() => { setCalendarMonth(new Date(calendarMonth.getFullYear(), month, 1)); setMonthPickerOpen(false); }}>
+                                  <View style={[styles.monthChoice, selected && styles.monthChoiceSelected]}>
+                                    <Text style={[styles.monthText, selected && styles.monthTextSelected]}>{label}</Text>
+                                  </View>
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+                        ) : (
                         <View style={styles.calendarGrid}>
                           {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => <Text key={index} style={styles.calendarWeekday}>{day}</Text>)}
                           {Array.from({ length: calendarMonth.getDay() }, (_, index) => <View key={'blank' + index} style={styles.calendarCell} />)}
                           {Array.from({ length: new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0).getDate() }, (_, index) => {
                             const date = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), index + 1);
-                            const selected = getDateKey(date) === getDateKey(taskEditorDate);
+                            const selected = taskEditorDate !== null && getDateKey(date) === getDateKey(taskEditorDate);
                             return (
                               <Pressable key={index} accessibilityRole="button" accessibilityLabel={getDateKey(date)} accessibilityState={{ selected }} onPress={() => setTaskEditorDate(date)} style={styles.calendarCell}>
                                 <View style={styles.calendarDay}>
@@ -900,7 +920,8 @@ export default function App() {
                             );
                           })}
                         </View>
-                        <View style={styles.timeSection}>
+                        )}
+                        {!monthPickerOpen && taskEditorDate && <View style={styles.timeSection}>
                           <TimeCheck checked={hasTime} onToggle={() => setHasTime(value => !value)} />
                           <ExpandableSection open={hasTime}>
                             <View style={styles.timePicker}>
@@ -910,15 +931,15 @@ export default function App() {
                               <TimeWheel value={minute} count={60} label="Minute" onChange={setMinute} />
                             </View>
                           </ExpandableSection>
-                        </View>
+                        </View>}
                       </View>
                     </ExpandableSection>
                     <View style={styles.modalActions}>
                       <Pressable
                         accessibilityRole="button"
-                        disabled={!taskEditorTitle.trim()}
+                        disabled={!taskEditorTitle.trim() || !taskEditorDate}
                         onPress={saveTask}
-                        style={[styles.saveTaskButton, !taskEditorTitle.trim() && styles.saveTaskButtonDisabled]}
+                        style={[styles.saveTaskButton, (!taskEditorTitle.trim() || !taskEditorDate) && styles.saveTaskButtonDisabled]}
                       >
                         <Text style={styles.saveTaskButtonText}>{editingTaskId ? 'Save changes' : 'Add task'}</Text>
                       </Pressable>
@@ -1070,6 +1091,13 @@ const styles = StyleSheet.create({
   calendarHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' },
   calendarTitle: { color: ink, fontSize: 14, fontFamily: 'JosefinSans_600SemiBold', minWidth: 130, textAlign: 'center' },
   calendarNav: { color: ink, fontSize: 24, paddingHorizontal: 8 },
+  calendarNavDisabled: { opacity: 0.25 },
+  monthGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 8 },
+  monthCell: { width: '25%', height: 46, alignItems: 'center', justifyContent: 'center' },
+  monthChoice: { minWidth: 54, paddingVertical: 8, paddingHorizontal: 8, borderRadius: 14, alignItems: 'center' },
+  monthChoiceSelected: { backgroundColor: ink },
+  monthText: { color: ink, fontSize: 13, fontFamily: 'JosefinSans_500Medium' },
+  monthTextSelected: { color: '#FFFFFF' },
   calendarGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   calendarWeekday: { width: '14.2857%', textAlign: 'center', color: muted, fontSize: 11, paddingVertical: 4 },
   calendarCell: { width: '14.2857%', height: 30, alignItems: 'center', justifyContent: 'center' },
