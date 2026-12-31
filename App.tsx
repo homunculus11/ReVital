@@ -14,10 +14,12 @@ import {
   KeyboardAvoidingView,
   Modal,
   FlatList,
+  Keyboard,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Platform,
   Pressable,
+  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
@@ -140,6 +142,69 @@ function TaskCheck({ checked, onToggle }: { checked: boolean; onToggle: () => vo
         )}
       </Svg>
     </Pressable>
+  );
+}
+
+function TimeCheck({ checked, onToggle }: { checked: boolean; onToggle: () => void }) {
+  const progress = useRef(new Animated.Value(checked ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.timing(progress, { toValue: checked ? 1 : 0, duration: 300, useNativeDriver: true }).start();
+  }, [checked, progress]);
+
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityLabel="Add time" accessibilityState={{ checked }} onPress={onToggle} style={styles.timeToggle}>
+      <View style={styles.timeCheck}>
+        <Svg width={21} height={21} viewBox="0 0 22 22" fill="none">
+          <Circle cx="11" cy="11" r="9" stroke="#BDBCB7" strokeWidth="1.35" />
+        </Svg>
+        <Animated.View pointerEvents="none" style={[styles.timeCheckOverlay, { opacity: progress, transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.65, 1] }) }] }]}>
+          <Svg width={21} height={21} viewBox="0 0 22 22" fill="none">
+            <Circle cx="11" cy="11" r="9" fill={ink} stroke={ink} strokeWidth="1.5" />
+            <Path d="m6.8 11.2 2.8 2.7 5.7-5.9" stroke="#FFFFFF" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
+        </Animated.View>
+      </View>
+      <Text style={styles.taskDateLabel}>Add time</Text>
+    </Pressable>
+  );
+}
+
+function TimeWheel({ value, count, label, onChange }: { value: number; count: number; label: string; onChange: (value: number) => void }) {
+  const offset = useRef(new Animated.Value(value * 36)).current;
+  const initialValue = useRef(value).current;
+  const values = useMemo(() => Array.from({ length: count }, (_, index) => index), [count]);
+  return (
+    <Animated.FlatList
+      accessibilityLabel={label}
+      data={values}
+      keyExtractor={item => String(item)}
+      style={styles.timeWheel}
+      contentContainerStyle={styles.timeWheelContent}
+      showsVerticalScrollIndicator={false}
+      snapToInterval={36}
+      decelerationRate="fast"
+      nestedScrollEnabled
+      getItemLayout={(_, index) => ({ length: 36, offset: 36 * index, index })}
+      contentOffset={{ x: 0, y: initialValue * 36 }}
+      scrollEventThrottle={16}
+      onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: offset } } }], {
+        useNativeDriver: true,
+        listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+          onChange(Math.max(0, Math.min(count - 1, Math.round(event.nativeEvent.contentOffset.y / 36))));
+        },
+      })}
+      renderItem={({ item }) => {
+        const inputRange = [(item - 1) * 36, item * 36, (item + 1) * 36];
+        return (
+          <Animated.View style={[styles.timeWheelItem, {
+            opacity: offset.interpolate({ inputRange, outputRange: [0.35, 1, 0.35], extrapolate: 'clamp' }),
+            transform: [{ scale: offset.interpolate({ inputRange, outputRange: [0.82, 1, 0.82], extrapolate: 'clamp' }) }],
+          }]}>
+            <Text style={styles.timeValue}>{String(item).padStart(2, '0')}</Text>
+          </Animated.View>
+        );
+      }}
+    />
   );
 }
 
@@ -731,7 +796,7 @@ export default function App() {
           >
             <View style={styles.modalBackdrop}>
               <Pressable style={StyleSheet.absoluteFill} onPress={closeTaskModal} />
-              <View style={styles.modalCard}>
+              <ScrollView style={styles.modalCard} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
                 <View style={styles.modalHeader}>
                   <Text style={styles.modalTitle}>{editingTaskId ? 'Edit task' : 'New task'}</Text>
                   <Pressable
@@ -754,7 +819,7 @@ export default function App() {
                       placeholderTextColor="#A5A49F"
                       style={styles.taskInput}
                     />
-                    <Pressable style={styles.taskDatePicker} onPress={() => setCalendarOpen(open => !open)} accessibilityRole="button">
+                    <Pressable style={styles.taskDatePicker} onPress={() => { Keyboard.dismiss(); setCalendarOpen(open => !open); }} accessibilityRole="button">
                       <Text style={styles.taskDateLabel}>Date</Text>
                       <Text style={styles.taskDateValue}>{taskEditorDate.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })}  ▾</Text>
                     </Pressable>
@@ -773,24 +838,18 @@ export default function App() {
                           {Array.from({ length: new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0).getDate() }, (_, index) => {
                             const date = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), index + 1);
                             const selected = getDateKey(date) === getDateKey(taskEditorDate);
-                            return <Pressable key={index} accessibilityRole="button" accessibilityLabel={getDateKey(date)} onPress={() => { setTaskEditorDate(date); setCalendarOpen(false); }} style={styles.calendarCell}><View style={[styles.calendarDay, selected && styles.calendarDaySelected]}><Text style={[styles.calendarDayText, selected && styles.calendarDayTextSelected]}>{index + 1}</Text></View></Pressable>;
+                            return <Pressable key={index} accessibilityRole="button" accessibilityLabel={getDateKey(date)} onPress={() => setTaskEditorDate(date)} style={styles.calendarCell}><View style={[styles.calendarDay, selected && styles.calendarDaySelected]}><Text style={[styles.calendarDayText, selected && styles.calendarDayTextSelected]}>{index + 1}</Text></View></Pressable>;
                           })}
                         </View>
-                      </View>
-                    )}
-                    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: hasTime }} onPress={() => setHasTime(value => !value)} style={styles.timeToggle}>
-                      <View style={[styles.timeCheck, hasTime && styles.calendarDaySelected]}>{hasTime && <Text style={styles.calendarDayTextSelected}>✓</Text>}</View>
-                      <Text style={styles.taskDateLabel}>Add time</Text>
-                    </Pressable>
-                    {hasTime && (
-                      <View style={styles.timePicker}>
-                        {[{ value: hour, set: setHour, max: 24, label: 'Hour' }, { value: minute, set: setMinute, max: 60, label: 'Minute' }].map(part => (
-                          <View key={part.label} style={styles.timeColumn}>
-                            <Pressable accessibilityLabel={'Increase ' + part.label} onPress={() => part.set(value => (value + 1) % part.max)}><Text style={styles.calendarNav}>⌃</Text></Pressable>
-                            <Text style={styles.timeValue}>{String(part.value).padStart(2, '0')}</Text>
-                            <Pressable accessibilityLabel={'Decrease ' + part.label} onPress={() => part.set(value => (value + part.max - 1) % part.max)}><Text style={styles.calendarNav}>⌄</Text></Pressable>
+                        <TimeCheck checked={hasTime} onToggle={() => setHasTime(value => !value)} />
+                        {hasTime && (
+                          <View style={styles.timePicker}>
+                            <View pointerEvents="none" style={styles.timeSelection} />
+                            <TimeWheel value={hour} count={24} label="Hour" onChange={setHour} />
+                            <Text style={styles.timeSeparator}>:</Text>
+                            <TimeWheel value={minute} count={60} label="Minute" onChange={setMinute} />
                           </View>
-                        ))}
+                        )}
                       </View>
                     )}
                     <View style={styles.modalActions}>
@@ -807,7 +866,7 @@ export default function App() {
                       </Pressable>
                     </View>
                 </>
-              </View>
+              </ScrollView>
             </View>
           </KeyboardAvoidingView>
         </Modal>
@@ -920,6 +979,8 @@ const styles = StyleSheet.create({
   modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(23, 23, 23, 0.32)' },
   modalCard: {
     backgroundColor: paper,
+    flexGrow: 0,
+    maxHeight: '90%',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 24,
@@ -959,9 +1020,14 @@ const styles = StyleSheet.create({
   calendarDayText: { color: ink, fontSize: 12, fontFamily: 'JosefinSans_500Medium' },
   calendarDayTextSelected: { color: '#FFFFFF' },
   timeToggle: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
-  timeCheck: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: muted, alignItems: 'center', justifyContent: 'center' },
-  timePicker: { flexDirection: 'row', justifyContent: 'center', gap: 15 },
-  timeColumn: { alignItems: 'center' },
+  timeCheck: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
+  timeCheckOverlay: { position: 'absolute' },
+  timePicker: { height: 108, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
+  timeSelection: { position: 'absolute', top: 36, height: 36, width: 140, borderRadius: 10, backgroundColor: '#F3F3F1' },
+  timeWheel: { width: 60, flexGrow: 0, height: 108 },
+  timeWheelContent: { paddingVertical: 36 },
+  timeWheelItem: { height: 36, alignItems: 'center', justifyContent: 'center' },
+  timeSeparator: { color: ink, fontSize: 20, fontFamily: 'JosefinSans_600SemiBold' },
   timeValue: { color: ink, fontSize: 22, fontFamily: 'JosefinSans_600SemiBold' },
   modalActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10, marginTop: 16 },
   cancelButton: { minHeight: 46, paddingHorizontal: 15, alignItems: 'center', justifyContent: 'center' },
