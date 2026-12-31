@@ -96,6 +96,7 @@ export function WaterPage({ water, day, picking, close }: {
   const [exactMl, setExactMl] = useState<number>();
   const ml = exactMl ?? Number(amount.replace(',', '.')) * units[unit];
   const valid = Number.isFinite(ml) && ml >= 1 && ml <= 100000;
+  const exceedsLimit = ml > 100000;
   const total = totals[day] ?? 0;
   const fraction = total / data.goal;
   const logs = data.days[day] ?? [];
@@ -172,7 +173,11 @@ export function WaterPage({ water, day, picking, close }: {
                       }}><Text style={[s.label, unit === u && s.white]}>{u}</Text></Pressable>
                     ))}
                   </View>
-                  {(!valid || !goalMode) && <Text style={s.summary}>{!valid ? 'Enter a volume from 1 to 100,000 ml' : 'Estimated water · ' + format(ml * drink!.percent / 100)}</Text>}
+                  {exceedsLimit ? (
+                    <Text accessibilityRole="alert" style={s.volumeError}>Maximum volume is {unit === 'ml' ? '100,000 ml' : 'approximately 3,381.4 oz'}.</Text>
+                  ) : valid && !goalMode ? (
+                    <Text style={s.summary}>Estimated water · {format(ml * drink!.percent / 100)}</Text>
+                  ) : null}
                   <Pressable disabled={!valid} style={[s.save, !valid && { opacity: 0.4 }]} onPress={save}>
                     <Text style={[s.label, s.white]}>{goalMode ? 'Save goal' : 'Add drink'}</Text>
                   </Pressable>
@@ -292,6 +297,7 @@ const s = StyleSheet.create({
   notice: { margin: 18, fontFamily: medium, color: '#994343' },
   glass: { width: 200, height: 240, alignSelf: 'center', overflow: 'hidden', backgroundColor: '#E9F3F9', marginVertical: 18 },
   total: { textAlign: 'center', fontSize: 34, fontFamily: bold, color: '#171717' },
+  volumeError: { textAlign: 'center', fontSize: 14, fontFamily: medium, color: '#AC5353', marginTop: 10 },
   summary: { textAlign: 'center', fontSize: 14, fontFamily: medium, color: '#51687B', marginTop: 10 },
   heading: { fontSize: 18, fontFamily: bold, marginTop: 25, marginBottom: 10, color: '#171717' },
   log: { padding: 12, backgroundColor: 'white', borderRadius: 16, marginBottom: 8 },
