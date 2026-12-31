@@ -15,7 +15,6 @@ import {
   Modal,
   FlatList,
   Keyboard,
-  LayoutAnimation,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   Platform,
@@ -25,7 +24,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  UIManager,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -38,19 +36,6 @@ const ink = '#171717';
 const muted = '#8B8A87';
 const paper = '#F8F8F6';
 const line = '#E9E8E4';
-
-if (Platform.OS === 'android') {
-  UIManager.setLayoutAnimationEnabledExperimental?.(true);
-}
-
-function animateEditorLayout() {
-  LayoutAnimation.configureNext({
-    duration: 260,
-    create: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
-    update: { type: LayoutAnimation.Types.easeInEaseOut },
-    delete: { type: LayoutAnimation.Types.easeInEaseOut, property: LayoutAnimation.Properties.opacity },
-  });
-}
 
 type IconName = 'home' | 'plan' | 'track' | 'progress' | 'settings';
 type TabName = 'home' | 'plan' | 'track' | 'progress';
@@ -157,6 +142,46 @@ function TaskCheck({ checked, onToggle }: { checked: boolean; onToggle: () => vo
         )}
       </Svg>
     </Pressable>
+  );
+}
+
+function ExpandableSection({ open, children }: { open: boolean; children: ReactNode }) {
+  const [mounted, setMounted] = useState(open);
+  const [contentHeight, setContentHeight] = useState(0);
+  const height = useRef(new Animated.Value(0)).current;
+  const opacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (open && !mounted) {
+      setMounted(true);
+      return;
+    }
+    if (open && !contentHeight) return;
+
+    const animation = Animated.parallel([
+      Animated.timing(height, { toValue: open ? contentHeight : 0, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: false }),
+      Animated.timing(opacity, { toValue: open ? 1 : 0, duration: open ? 280 : 180, easing: Easing.out(Easing.quad), useNativeDriver: false }),
+    ]);
+    animation.start(({ finished }) => {
+      if (finished && !open) {
+        setMounted(false);
+        setContentHeight(0);
+      }
+    });
+    return () => animation.stop();
+  }, [open, mounted, contentHeight, height, opacity]);
+
+  return (
+    <Animated.View style={{ height, overflow: 'hidden', alignSelf: 'stretch' }} pointerEvents={open ? 'auto' : 'none'}>
+      {mounted && (
+        <Animated.View
+          onLayout={event => setContentHeight(event.nativeEvent.layout.height)}
+          style={{ position: 'absolute', left: 0, right: 0, opacity }}
+        >
+          {children}
+        </Animated.View>
+      )}
+    </Animated.View>
   );
 }
 
@@ -844,11 +869,11 @@ export default function App() {
                       placeholderTextColor="#A5A49F"
                       style={styles.taskInput}
                     />
-                    <Pressable style={styles.taskDatePicker} onPress={() => { Keyboard.dismiss(); animateEditorLayout(); setCalendarOpen(open => !open); }} accessibilityRole="button" accessibilityState={{ expanded: calendarOpen }}>
+                    <Pressable style={styles.taskDatePicker} onPress={() => { Keyboard.dismiss(); setCalendarOpen(open => !open); }} accessibilityRole="button" accessibilityState={{ expanded: calendarOpen }}>
                       <Text style={styles.taskDateLabel}>Date</Text>
                       <Text style={styles.taskDateValue}>{taskEditorDate.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })}  ▾</Text>
                     </Pressable>
-                    {calendarOpen && (
+                    <ExpandableSection open={calendarOpen}>
                       <View style={styles.calendar}>
                         <View style={styles.calendarHeader}>
                           <Pressable accessibilityLabel="Previous month" onPress={() => setCalendarMonth(d => d.getFullYear() === 2027 && d.getMonth() === 0 ? d : new Date(d.getFullYear(), d.getMonth() - 1, 1))}><Text style={styles.calendarNav}>‹</Text></Pressable>
@@ -865,18 +890,18 @@ export default function App() {
                           })}
                         </View>
                         <View style={styles.timeSection}>
-                          <TimeCheck checked={hasTime} onToggle={() => { animateEditorLayout(); setHasTime(value => !value); }} />
-                          {hasTime && (
+                          <TimeCheck checked={hasTime} onToggle={() => setHasTime(value => !value)} />
+                          <ExpandableSection open={hasTime}>
                             <View style={styles.timePicker}>
                               <View pointerEvents="none" style={styles.timeSelection} />
                               <TimeWheel value={hour} count={24} label="Hour" onChange={setHour} />
                               <Text style={styles.timeSeparator}>:</Text>
                               <TimeWheel value={minute} count={60} label="Minute" onChange={setMinute} />
                             </View>
-                          )}
+                          </ExpandableSection>
                         </View>
                       </View>
-                    )}
+                    </ExpandableSection>
                     <View style={styles.modalActions}>
                       <Pressable onPress={closeTaskModal} style={styles.cancelButton}>
                         <Text style={styles.cancelButtonText}>Cancel</Text>
