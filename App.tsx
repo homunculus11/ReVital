@@ -1,4 +1,5 @@
 import 'react-native-gesture-handler';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFonts } from 'expo-font';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
@@ -40,6 +41,15 @@ const line = '#E9E8E4';
 type IconName = 'home' | 'plan' | 'track' | 'progress' | 'settings';
 type TabName = 'home' | 'plan' | 'track' | 'progress';
 type Task = { id: string; title: string; completed: boolean; date: string; time?: string; kind?: 'daily' | 'deadline' };
+type WellbeingEntry = Record<string, number>;
+
+const moodOptions = [
+  { label: 'Very low', color: '#31558B' },
+  { label: 'Low', color: '#5987AC' },
+  { label: 'Okay', color: '#8E9E9D' },
+  { label: 'Good', color: '#82A97F' },
+  { label: 'Great', color: '#43825B' },
+];
 
 const minimumTaskDate = new Date(2027, 0, 1);
 const starterTasks: Task[] = [
@@ -59,6 +69,12 @@ function getDateKey(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+function getWellbeingToday() {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return today < minimumTaskDate ? new Date(minimumTaskDate) : today;
 }
 
 function AppIcon({
@@ -527,6 +543,119 @@ function DateSelector({ selectedDate, onSelect }: { selectedDate: Date; onSelect
   );
 }
 
+function WellbeingCard({
+  kind,
+  entries,
+  onChange,
+  today,
+}: {
+  kind: 'mood' | 'workout' | 'water';
+  entries: WellbeingEntry;
+  onChange?: (date: string, value: number) => void;
+  today: Date;
+}) {
+  const [selectedDay, setSelectedDay] = useState(() => new Date(today));
+  const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
+  const selectedKey = getDateKey(selectedDay);
+  const todayKey = getDateKey(today);
+  const entry = entries[selectedKey];
+  const todayEntry = entries[todayKey];
+  const title = kind === 'mood' ? 'Mood' : kind === 'workout' ? 'Workout' : 'Water';
+  const accent = kind === 'mood' ? (entry === undefined ? '#5987AC' : moodOptions[entry].color) : kind === 'workout' ? '#D78345' : '#5796CD';
+  const showCalendar = kind === 'workout' ? todayEntry === 1 : todayEntry !== undefined;
+  const goToDay = (date: Date) => {
+    if (date < minimumTaskDate || getDateKey(date) > todayKey) return;
+    setSelectedDay(date);
+    setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
+  };
+
+  return (
+    <View style={styles.wellbeingCard}>
+      <View style={styles.wellbeingCardHeader}>
+        <View style={styles.wellbeingTitleRow}>
+          <View style={[styles.wellbeingDot, { backgroundColor: accent }]} />
+          <Text style={styles.wellbeingCardTitle}>{title}</Text>
+        </View>
+        {kind !== 'water' && (
+          <View style={styles.wellbeingDayNav}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Previous day for ${title}`} disabled={selectedKey <= getDateKey(minimumTaskDate)} onPress={() => goToDay(addDays(selectedDay, -1))} hitSlop={8}>
+              <Text style={[styles.wellbeingArrow, selectedKey <= getDateKey(minimumTaskDate) && styles.calendarNavDisabled]}>‹</Text>
+            </Pressable>
+            <Text style={styles.wellbeingDate}>{selectedKey === todayKey ? 'Today' : selectedDay.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Next day for ${title}`} disabled={selectedKey >= todayKey} onPress={() => goToDay(addDays(selectedDay, 1))} hitSlop={8}>
+              <Text style={[styles.wellbeingArrow, selectedKey >= todayKey && styles.calendarNavDisabled]}>›</Text>
+            </Pressable>
+          </View>
+        )}
+      </View>
+      {kind === 'mood' && (
+        <>
+          <Text style={styles.wellbeingPrompt}>{selectedKey === todayKey ? 'How are you feeling today?' : 'How did you feel?'}</Text>
+          <View style={styles.moodChoices}>
+            {moodOptions.map((option, index) => {
+              const selected = entry === index;
+              return (
+                <Pressable key={option.label} accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{ selected }} onPress={() => onChange?.(selectedKey, index)} style={styles.moodChoice}>
+                  <View style={[styles.moodFace, { borderColor: option.color, backgroundColor: selected ? option.color : 'transparent' }]}>
+                    <Svg width={27} height={27} viewBox="0 0 24 24" fill="none">
+                      <Path d="M8.5 8.5v1.4M15.5 8.5v1.4" stroke={selected ? '#FFFFFF' : option.color} strokeWidth="1.8" strokeLinecap="round" />
+                      <Path d={index < 2 ? 'M8.2 16c1.8-2.4 5.8-2.4 7.6 0' : index === 2 ? 'M8.5 15h7' : 'M8.2 14c1.8 2.5 5.8 2.5 7.6 0'} stroke={selected ? '#FFFFFF' : option.color} strokeWidth="1.6" strokeLinecap="round" />
+                    </Svg>
+                  </View>
+                  <Text numberOfLines={1} style={[styles.moodLabel, selected && { color: option.color }]}>{option.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </>
+      )}
+      {kind === 'workout' && (
+        <>
+          <Text style={styles.wellbeingPrompt}>{selectedKey === todayKey ? 'Did you work out today?' : 'Did you work out?'}</Text>
+          <View style={styles.workoutChoices}>
+            {([{ label: 'Yes', value: 1 }, { label: 'Rest day', value: 0 }] as const).map(option => (
+              <Pressable key={option.label} accessibilityRole="radio" accessibilityState={{ selected: entry === option.value }} onPress={() => onChange?.(selectedKey, option.value)} style={[styles.workoutChoice, entry === option.value && styles.workoutChoiceSelected]}>
+                <Text style={[styles.workoutChoiceText, entry === option.value && styles.workoutChoiceTextSelected]}>{option.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </>
+      )}
+      {kind === 'water' && <Text style={styles.wellbeingPrompt}>Your water tracker will appear here.</Text>}
+      {showCalendar && (
+        <View style={styles.wellbeingHistory}>
+          <View style={styles.wellbeingHistoryHeader}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Previous month for ${title}`} disabled={month.getFullYear() === 2027 && month.getMonth() === 0} onPress={() => setMonth(date => new Date(date.getFullYear(), date.getMonth() - 1, 1))} hitSlop={8}><Text style={[styles.wellbeingArrow, month.getFullYear() === 2027 && month.getMonth() === 0 && styles.calendarNavDisabled]}>‹</Text></Pressable>
+            <Text style={styles.wellbeingMonth}>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Next month for ${title}`} disabled={month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth()} onPress={() => setMonth(date => new Date(date.getFullYear(), date.getMonth() + 1, 1))} hitSlop={8}><Text style={[styles.wellbeingArrow, month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth() && styles.calendarNavDisabled]}>›</Text></Pressable>
+          </View>
+          <View style={styles.calendarGrid}>
+            {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => <Text key={index} style={styles.wellbeingWeekday}>{day}</Text>)}
+            {Array.from({ length: month.getDay() }, (_, index) => <View key={`blank-${index}`} style={styles.wellbeingCalendarCell} />)}
+            {Array.from({ length: new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate() }, (_, index) => {
+              const date = new Date(month.getFullYear(), month.getMonth(), index + 1);
+              const key = getDateKey(date);
+              const value = entries[key];
+              const future = key > todayKey;
+              const recorded = kind === 'workout' ? value === 1 : value !== undefined;
+              const color = kind === 'mood' && value !== undefined ? moodOptions[value].color : accent;
+              const selected = key === selectedKey;
+              return (
+                <Pressable key={key} accessibilityRole="button" accessibilityLabel={key} accessibilityState={{ selected, disabled: future || kind === 'water' }} disabled={future || kind === 'water'} onPress={() => goToDay(date)} style={styles.wellbeingCalendarCell}>
+                  <View style={[styles.wellbeingCalendarDay, selected && styles.wellbeingCalendarSelected]}>
+                    <Text style={[styles.wellbeingCalendarText, future && styles.wellbeingFuture]}>{index + 1}</Text>
+                    {recorded && <View style={[styles.wellbeingCalendarDot, { backgroundColor: color }]} />}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
 function BottomNavigation({
   activeTab,
   onSelect,
@@ -538,7 +667,7 @@ function BottomNavigation({
 }) {
   const items: { name: TabName; label: string }[] = [
     { name: 'home', label: 'Home' },
-    { name: 'plan', label: 'Mood' },
+    { name: 'plan', label: 'Wellbeing' },
     { name: 'track', label: 'Track' },
     { name: 'progress', label: 'Progress' },
   ];
@@ -594,6 +723,13 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabName>('home');
   const [homeSection, setHomeSection] = useState<'daily' | 'deadlines'>('daily');
   const [tasks, setTasks] = useState<Task[]>(starterTasks);
+  const [moodEntries, setMoodEntries] = useState<WellbeingEntry>({});
+  const [workoutEntries, setWorkoutEntries] = useState<WellbeingEntry>({});
+  const [waterEntries] = useState<WellbeingEntry>({});
+  const [wellbeingStorage, setWellbeingStorage] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [wellbeingSaveError, setWellbeingSaveError] = useState(false);
+  const wellbeingSaveQueue = useRef<Promise<void>>(Promise.resolve());
+  const wellbeingToday = getWellbeingToday();
   const taskScrollRef = useAnimatedRef<AnimatedView.ScrollView>();
   const viewport = useAnimatedRef<View>();
   const taskListRef = useAnimatedRef<View>();
@@ -635,6 +771,32 @@ export default function App() {
     JosefinSans_600SemiBold,
     JosefinSans_700Bold,
   });
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem('revital.wellbeing.v1').then(raw => {
+      if (!active) return;
+      if (raw) {
+        const saved = JSON.parse(raw) as { mood?: WellbeingEntry; workout?: WellbeingEntry };
+        setMoodEntries(saved.mood ?? {});
+        setWorkoutEntries(saved.workout ?? {});
+      }
+      setWellbeingStorage('ready');
+    }).catch(() => {
+      if (active) setWellbeingStorage('error');
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (wellbeingStorage !== 'ready') return;
+    const value = JSON.stringify({ mood: moodEntries, workout: workoutEntries });
+    wellbeingSaveQueue.current = wellbeingSaveQueue.current
+      .catch(() => {})
+      .then(() => AsyncStorage.setItem('revital.wellbeing.v1', value))
+      .then(() => setWellbeingSaveError(false))
+      .catch(() => { setWellbeingSaveError(true); });
+  }, [moodEntries, workoutEntries, wellbeingStorage]);
 
   const closeTaskModal = () => {
     setTaskModalMode('closed');
@@ -866,6 +1028,20 @@ export default function App() {
             )}
           </AnimatedView.ScrollView>
           </View>
+        ) : activeTab === 'plan' ? (
+          <ScrollView contentContainerStyle={styles.wellbeingContent} showsVerticalScrollIndicator={false}>
+            <Text style={styles.wellbeingHeading}>Wellbeing</Text>
+            {wellbeingStorage === 'ready' ? (
+              <>
+                {wellbeingSaveError && <Text style={styles.wellbeingError}>Couldn’t save your entries. Try updating one again.</Text>}
+                <WellbeingCard kind="mood" entries={moodEntries} today={wellbeingToday} onChange={(date, value) => setMoodEntries(current => ({ ...current, [date]: value }))} />
+                <WellbeingCard kind="workout" entries={workoutEntries} today={wellbeingToday} onChange={(date, value) => setWorkoutEntries(current => ({ ...current, [date]: value }))} />
+                <WellbeingCard kind="water" entries={waterEntries} today={wellbeingToday} />
+              </>
+            ) : (
+              <Text style={styles.wellbeingError}>{wellbeingStorage === 'loading' ? 'Loading your entries…' : 'Couldn’t load your entries. Restart the app to try again.'}</Text>
+            )}
+          </ScrollView>
         ) : (
           <View style={styles.blankPage} />
         )}
@@ -1040,6 +1216,37 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   content: { paddingHorizontal: 25, paddingTop: 12, paddingBottom: 24 },
+  wellbeingContent: { paddingHorizontal: 25, paddingTop: 26, paddingBottom: 36 },
+  wellbeingHeading: { color: ink, fontSize: 24, fontFamily: 'JosefinSans_600SemiBold', letterSpacing: -0.5, marginBottom: 20 },
+  wellbeingError: { color: '#9A514B', fontSize: 12, lineHeight: 18, fontFamily: 'JosefinSans_400Regular', marginBottom: 14 },
+  wellbeingCard: { backgroundColor: '#FFFFFF', borderRadius: 18, borderWidth: 1, borderColor: '#EEEDE9', padding: 16, marginBottom: 14 },
+  wellbeingCardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  wellbeingTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  wellbeingDot: { width: 9, height: 9, borderRadius: 5 },
+  wellbeingCardTitle: { color: ink, fontSize: 16, fontFamily: 'JosefinSans_600SemiBold' },
+  wellbeingDayNav: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  wellbeingDate: { color: '#777671', fontSize: 11, fontFamily: 'JosefinSans_500Medium' },
+  wellbeingArrow: { color: '#777671', fontSize: 24, lineHeight: 28, paddingHorizontal: 4 },
+  wellbeingPrompt: { color: '#777671', fontSize: 12, fontFamily: 'JosefinSans_400Regular', marginTop: 12, lineHeight: 18 },
+  moodChoices: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16, gap: 2 },
+  moodChoice: { flex: 1, alignItems: 'center', gap: 6 },
+  moodFace: { width: 38, height: 38, borderRadius: 19, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  moodLabel: { color: muted, fontSize: 9, fontFamily: 'JosefinSans_500Medium' },
+  workoutChoices: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  workoutChoice: { borderWidth: 1, borderColor: '#EDEBE7', borderRadius: 12, minHeight: 38, minWidth: 88, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  workoutChoiceSelected: { borderColor: '#D78345', backgroundColor: '#D78345' },
+  workoutChoiceText: { color: '#777671', fontSize: 12, fontFamily: 'JosefinSans_500Medium' },
+  workoutChoiceTextSelected: { color: '#FFFFFF' },
+  wellbeingHistory: { borderTopWidth: 1, borderTopColor: '#F0EFEC', marginTop: 16, paddingTop: 8 },
+  wellbeingHistoryHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 4 },
+  wellbeingMonth: { color: ink, fontSize: 12, fontFamily: 'JosefinSans_600SemiBold' },
+  wellbeingWeekday: { width: '14.2857%', textAlign: 'center', color: muted, fontSize: 10, paddingVertical: 5, fontFamily: 'JosefinSans_400Regular' },
+  wellbeingCalendarCell: { width: '14.2857%', height: 31, alignItems: 'center', justifyContent: 'center' },
+  wellbeingCalendarDay: { width: 29, height: 29, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  wellbeingCalendarSelected: { backgroundColor: '#F0F0ED' },
+  wellbeingCalendarText: { color: ink, fontSize: 11, fontFamily: 'JosefinSans_500Medium' },
+  wellbeingFuture: { color: '#D3D2CE' },
+  wellbeingCalendarDot: { position: 'absolute', bottom: 2, width: 4, height: 4, borderRadius: 2 },
   homeSections: { flexDirection: 'row', backgroundColor: '#EFEEEB', borderRadius: 14, padding: 4, marginBottom: 18 },
   homeSection: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
   homeSectionSelected: { backgroundColor: '#FFFFFF' },
