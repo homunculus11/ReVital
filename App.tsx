@@ -45,23 +45,27 @@ type WellbeingEntry = Record<string, number>;
 type ExtraKind = 'sleep' | 'medication' | 'period' | 'sex';
 type CategoryKind = 'mood' | 'workout' | 'water' | ExtraKind;
 
-const extraCategories: Record<ExtraKind, { title: string; color: string; prompt: string; options: { label: string; icon: string }[] }> = {
+const medicationIcon = 'M7.3 16.7a4 4 0 0 1 0-5.7l3.7-3.7a4 4 0 0 1 5.7 5.7L13 16.7a4 4 0 0 1-5.7 0ZM9.2 9.2l5.6 5.6';
+const periodIcon = 'M12 3.5c-2 3-6.4 7.1-6.4 10.9a6.4 6.4 0 0 0 12.8 0C18.4 10.6 14 6.5 12 3.5Z';
+const sexIcon = 'M12 19.2 4.9 12.6a4.5 4.5 0 0 1 6.4-6.3l.7.8.7-.8a4.5 4.5 0 0 1 6.4 6.3L12 19.2Z';
+
+const extraCategories: Record<ExtraKind, { title: string; color: string; prompt: string; headerIcon?: string; options: { label: string; icon: string; negated?: boolean }[] }> = {
   sleep: { title: 'Sleep', color: '#8175A9', prompt: 'How did you sleep?', options: [
     { label: 'Poor', icon: 'M7.5 9.5v1M16.5 9.5v1M8 16c2-2.5 6-2.5 8 0' },
     { label: 'Okay', icon: 'M7.5 9.5v1M16.5 9.5v1M8 15h8' },
     { label: 'Good', icon: 'M7.5 9.5v1M16.5 9.5v1M8 14c2 2.5 6 2.5 8 0' },
   ] },
-  medication: { title: 'Medication', color: '#719A91', prompt: 'Did you take your medication?', options: [
-    { label: 'Taken', icon: 'M5 12.2l4.5 4.5L19 7' },
-    { label: 'Not taken', icon: 'M7 7l10 10M17 7 7 17' },
+  medication: { title: 'Medication', color: '#719A91', prompt: 'Did you take your medication?', headerIcon: medicationIcon, options: [
+    { label: 'Taken', icon: medicationIcon },
+    { label: 'Not taken', icon: medicationIcon, negated: true },
   ] },
-  period: { title: 'Period', color: '#C47782', prompt: 'Are you on your period?', options: [
-    { label: 'Yes', icon: 'M5 12.2l4.5 4.5L19 7' },
-    { label: 'No', icon: 'M7 7l10 10M17 7 7 17' },
+  period: { title: 'Period', color: '#C47782', prompt: 'Are you on your period?', headerIcon: periodIcon, options: [
+    { label: 'Yes', icon: periodIcon },
+    { label: 'No', icon: periodIcon, negated: true },
   ] },
-  sex: { title: 'Sex', color: '#B47999', prompt: 'Did you have sex?', options: [
-    { label: 'Yes', icon: 'M5 12.2l4.5 4.5L19 7' },
-    { label: 'No', icon: 'M7 7l10 10M17 7 7 17' },
+  sex: { title: 'Sex', color: '#B47999', prompt: 'Did you have sex?', headerIcon: sexIcon, options: [
+    { label: 'Yes', icon: sexIcon },
+    { label: 'No', icon: sexIcon, negated: true },
   ] },
 };
 
@@ -608,7 +612,11 @@ function WellbeingCard({
     <View style={styles.wellbeingCard}>
       <View style={styles.wellbeingCardHeader}>
         <View style={styles.wellbeingTitleRow}>
-          <View style={[styles.wellbeingDot, { backgroundColor: accent }]} />
+          {extra?.headerIcon ? (
+            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+              <Path d={extra.headerIcon} stroke={accent} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
+          ) : <View style={[styles.wellbeingDot, { backgroundColor: accent }]} />}
           <Text style={styles.wellbeingCardTitle}>{title}</Text>
         </View>
         {kind !== 'water' && section === 'wellbeing' && (
@@ -687,6 +695,7 @@ function WellbeingCard({
                   <View style={[styles.workoutIcon, { borderColor: extra.color }, selected && { backgroundColor: extra.color }]}>
                     <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
                       <Path d={option.icon} stroke={selected ? '#FFFFFF' : extra.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                      {option.negated && <Path d="M4 20 20 4" stroke={selected ? '#FFFFFF' : extra.color} strokeWidth="2" strokeLinecap="round" />}
                     </Svg>
                   </View>
                   <Text style={[styles.workoutChoiceText, selected && { color: extra.color }]}>{option.label}</Text>
