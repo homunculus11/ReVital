@@ -886,7 +886,18 @@ export default function App() {
                           {Array.from({ length: new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0).getDate() }, (_, index) => {
                             const date = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), index + 1);
                             const selected = getDateKey(date) === getDateKey(taskEditorDate);
-                            return <Pressable key={index} accessibilityRole="button" accessibilityLabel={getDateKey(date)} onPress={() => setTaskEditorDate(date)} style={styles.calendarCell}><View style={[styles.calendarDay, selected && styles.calendarDaySelected]}><Text style={[styles.calendarDayText, selected && styles.calendarDayTextSelected]}>{index + 1}</Text></View></Pressable>;
+                            return (
+                              <Pressable key={index} accessibilityRole="button" accessibilityLabel={getDateKey(date)} accessibilityState={{ selected }} onPress={() => setTaskEditorDate(date)} style={styles.calendarCell}>
+                                <View style={styles.calendarDay}>
+                                  {selected && (
+                                    <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width={28} height={28} viewBox="0 0 28 28">
+                                      <Circle cx="14" cy="14" r="14" fill={ink} />
+                                    </Svg>
+                                  )}
+                                  <Text style={[styles.calendarDayText, selected && styles.calendarDayTextSelected]}>{index + 1}</Text>
+                                </View>
+                              </Pressable>
+                            );
                           })}
                         </View>
                         <View style={styles.timeSection}>
@@ -903,9 +914,6 @@ export default function App() {
                       </View>
                     </ExpandableSection>
                     <View style={styles.modalActions}>
-                      <Pressable onPress={closeTaskModal} style={styles.cancelButton}>
-                        <Text style={styles.cancelButtonText}>Cancel</Text>
-                      </Pressable>
                       <Pressable
                         accessibilityRole="button"
                         disabled={!taskEditorTitle.trim()}
@@ -1066,7 +1074,6 @@ const styles = StyleSheet.create({
   calendarWeekday: { width: '14.2857%', textAlign: 'center', color: muted, fontSize: 11, paddingVertical: 4 },
   calendarCell: { width: '14.2857%', height: 30, alignItems: 'center', justifyContent: 'center' },
   calendarDay: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  calendarDaySelected: { backgroundColor: ink },
   calendarDayText: { color: ink, fontSize: 12, fontFamily: 'JosefinSans_500Medium' },
   calendarDayTextSelected: { color: '#FFFFFF' },
   timeSection: { marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#F0EFEC', alignItems: 'center' },
@@ -1082,8 +1089,6 @@ const styles = StyleSheet.create({
   timeSeparator: { color: ink, fontSize: 20, fontFamily: 'JosefinSans_600SemiBold' },
   timeValue: { color: ink, fontSize: 22, fontFamily: 'JosefinSans_600SemiBold' },
   modalActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10, marginTop: 16 },
-  cancelButton: { minHeight: 46, paddingHorizontal: 15, alignItems: 'center', justifyContent: 'center' },
-  cancelButtonText: { color: '#777671', fontSize: 13, fontFamily: 'JosefinSans_500Medium' },
   saveTaskButton: { minHeight: 46, minWidth: 112, paddingHorizontal: 18, borderRadius: 14, backgroundColor: ink, alignItems: 'center', justifyContent: 'center' },
   saveTaskButtonDisabled: { opacity: 0.45 },
   saveTaskButtonText: { color: '#FFFFFF', fontSize: 13, fontFamily: 'JosefinSans_600SemiBold' },
