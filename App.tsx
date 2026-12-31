@@ -694,18 +694,25 @@ function WellbeingCard({
   section: 'wellbeing' | 'tracker';
 }) {
   const [selectedDay, setSelectedDay] = useState(() => new Date(today));
+  const [editingDay, setEditingDay] = useState(false);
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
   const todayKey = getDateKey(today);
   const selectedKey = section === 'tracker' ? todayKey : getDateKey(selectedDay);
   const entry = entries[selectedKey];
-  const canEdit = section === 'tracker' || selectedKey < todayKey;
+  const canEdit = section === 'tracker' || (section === 'wellbeing' && editingDay);
   const extra = kind === 'mood' || kind === 'workout' || kind === 'water' ? undefined : extraCategories[kind];
   const title = kind === 'mood' ? 'Mood' : kind === 'workout' ? 'Workout' : kind === 'water' ? 'Water' : extra!.title;
   const accent = kind === 'mood' ? (entry === undefined ? '#5987AC' : moodOptions[entry].color) : kind === 'sleep' && entry !== undefined ? sleepColor(entry) : kind === 'workout' ? '#D78345' : kind === 'water' ? '#5796CD' : extra!.color;
   const goToDay = (date: Date) => {
     if (date < minimumTaskDate || getDateKey(date) > todayKey) return;
+    if (editingDay && getDateKey(date) === getDateKey(selectedDay)) {
+      setEditingDay(false);
+      setSelectedDay(new Date(today));
+      return;
+    }
     setSelectedDay(date);
     setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
+    setEditingDay(true);
   };
 
   return (
@@ -717,18 +724,12 @@ function WellbeingCard({
           </Svg>
           <Text style={styles.wellbeingCardTitle}>{title}</Text>
         </View>
-        {kind !== 'water' && section === 'wellbeing' && (
-          <View style={styles.wellbeingDayNav}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Previous day for ${title}`} disabled={selectedKey <= getDateKey(minimumTaskDate)} onPress={() => goToDay(addDays(selectedDay, -1))} hitSlop={8}>
-              <Text style={[styles.wellbeingArrow, selectedKey <= getDateKey(minimumTaskDate) && styles.calendarNavDisabled]}>‹</Text>
-            </Pressable>
-            <Text style={styles.wellbeingDate}>{selectedKey === todayKey ? 'Today' : selectedDay.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Next day for ${title}`} disabled={selectedKey >= todayKey} onPress={() => goToDay(addDays(selectedDay, 1))} hitSlop={8}>
-              <Text style={[styles.wellbeingArrow, selectedKey >= todayKey && styles.calendarNavDisabled]}>›</Text>
-            </Pressable>
-          </View>
-        )}
       </View>
+      {section === 'wellbeing' && editingDay && (
+        <Text style={styles.wellbeingEditingDate}>
+          {selectedDay.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
+        </Text>
+      )}
       {kind === 'mood' && !canEdit && (
         <Text style={styles.wellbeingPrompt}>{entry === undefined ? 'No mood recorded today' : `Today: ${moodOptions[entry].label}`}</Text>
       )}
@@ -827,9 +828,9 @@ function WellbeingCard({
               const future = key > todayKey;
               const recorded = value !== undefined;
               const color = kind === 'mood' && value !== undefined ? moodOptions[value].color : kind === 'sleep' && value !== undefined ? sleepColor(value) : kind === 'screenTime' && value !== undefined ? screenTimeColor(value) : kind === 'workout' && value === 2 ? '#B56560' : kind === 'workout' && value === 0 ? '#8E8D88' : accent;
-              const selected = key === selectedKey;
+              const selected = editingDay && key === selectedKey;
               return (
-                <Pressable key={key} accessibilityRole="button" accessibilityLabel={key} accessibilityState={{ selected, disabled: future || kind === 'water' }} disabled={future || kind === 'water'} onPress={() => goToDay(date)} style={styles.wellbeingCalendarCell}>
+                <Pressable key={key} accessibilityRole="button" accessibilityLabel={key} accessibilityHint={selected ? 'Close entry' : 'Edit entry'} accessibilityState={{ selected, disabled: future || kind === 'water' }} disabled={future || kind === 'water'} onPress={() => goToDay(date)} style={styles.wellbeingCalendarCell}>
                   <View style={[styles.wellbeingCalendarDay, selected && styles.wellbeingCalendarSelected, recorded && { backgroundColor: color }]}>
                     <Text style={[styles.wellbeingCalendarText, future && styles.wellbeingFuture, recorded && styles.wellbeingRecordedText, kind === 'sleep' && value !== undefined && value <= 16 && Math.abs(value - 8) >= 4 && styles.sleepLightCalendarText, kind === 'screenTime' && value !== undefined && value < 18 && styles.screenTimeLightCalendarText]}>{index + 1}</Text>
                   </View>
@@ -1435,8 +1436,7 @@ const styles = StyleSheet.create({
   wellbeingCardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   wellbeingTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   wellbeingCardTitle: { color: ink, fontSize: 16, fontFamily: 'JosefinSans_600SemiBold' },
-  wellbeingDayNav: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  wellbeingDate: { color: '#777671', fontSize: 11, fontFamily: 'JosefinSans_500Medium' },
+  wellbeingEditingDate: { color: '#777671', fontSize: 11, fontFamily: 'JosefinSans_500Medium', marginTop: 10 },
   wellbeingArrow: { color: '#777671', fontSize: 24, lineHeight: 28, paddingHorizontal: 4 },
   wellbeingPrompt: { color: '#777671', fontSize: 12, fontFamily: 'JosefinSans_400Regular', marginTop: 12, lineHeight: 18 },
   sleepSliderContainer: { marginTop: 12, paddingHorizontal: 8 },
