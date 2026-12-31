@@ -2,13 +2,13 @@
   "expo": {
     "name": "ReVital",
     "slug": "revital",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "android": {
       "package": "com.revital.productivity",
-      "versionCode": 8
+      "versionCode": 9
     }
   }
 }

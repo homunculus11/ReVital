@@ -48,6 +48,16 @@ type CategoryKind = 'mood' | 'workout' | 'water' | ExtraKind;
 const medicationIcon = 'M7.3 16.7a4 4 0 0 1 0-5.7l3.7-3.7a4 4 0 0 1 5.7 5.7L13 16.7a4 4 0 0 1-5.7 0ZM9.2 9.2l5.6 5.6';
 const periodIcon = 'M12 3.5c-2 3-6.4 7.1-6.4 10.9a6.4 6.4 0 0 0 12.8 0C18.4 10.6 14 6.5 12 3.5Z';
 const sexIcon = 'M12 19.2 4.9 12.6a4.5 4.5 0 0 1 6.4-6.3l.7.8.7-.8a4.5 4.5 0 0 1 6.4 6.3L12 19.2Z';
+const categoryIcons: Record<CategoryKind, string> = {
+  mood: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM8.8 9.3v1.1M15.2 9.3v1.1M8.6 14.2a4 4 0 0 0 6.8 0',
+  workout: 'M8 12h8M4.5 8.5v7M7 7v10M17 7v10M19.5 8.5v7',
+  water: periodIcon,
+  sleep: 'M16.6 4.5a7.5 7.5 0 1 0 3 12.4A7 7 0 0 1 16.6 4.5Z',
+  medication: medicationIcon,
+  period: periodIcon,
+  sex: sexIcon,
+  screenTime: 'M8 3.5h8a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2ZM10 6h4M11 17.7h2',
+};
 const sleepShades = ['#E6E1F0', '#D7D0E8', '#C8BEDF', '#B7AAD4', '#A595C9', '#917EBB', '#7D69AD', '#69579C', '#57458B'];
 
 function sleepColor(hours: number) {
@@ -72,21 +82,21 @@ function durationLabel(hours: number) {
   return `${whole} h${hours % 1 ? ' 30 min' : ''}`;
 }
 
-const extraCategories: Record<ExtraKind, { title: string; color: string; prompt: string; headerIcon?: string; options: { label: string; icon: string; negated?: boolean }[] }> = {
+const extraCategories: Record<ExtraKind, { title: string; color: string; prompt: string; options: { label: string; icon: string; negated?: boolean }[] }> = {
   sleep: { title: 'Sleep', color: '#8175A9', prompt: 'How did you sleep?', options: [
     { label: 'Poor', icon: 'M7.5 9.5v1M16.5 9.5v1M8 16c2-2.5 6-2.5 8 0' },
     { label: 'Okay', icon: 'M7.5 9.5v1M16.5 9.5v1M8 15h8' },
     { label: 'Good', icon: 'M7.5 9.5v1M16.5 9.5v1M8 14c2 2.5 6 2.5 8 0' },
   ] },
-  medication: { title: 'Medication', color: '#719A91', prompt: 'Did you take your medication?', headerIcon: medicationIcon, options: [
+  medication: { title: 'Medication', color: '#719A91', prompt: 'Did you take your medication?', options: [
     { label: 'Taken', icon: medicationIcon },
     { label: 'Not taken', icon: medicationIcon, negated: true },
   ] },
-  period: { title: 'Period', color: '#C47782', prompt: 'Are you on your period?', headerIcon: periodIcon, options: [
+  period: { title: 'Period', color: '#C47782', prompt: 'Are you on your period?', options: [
     { label: 'Yes', icon: periodIcon },
     { label: 'No', icon: periodIcon, negated: true },
   ] },
-  sex: { title: 'Sex', color: '#B47999', prompt: 'Did you have sex?', headerIcon: sexIcon, options: [
+  sex: { title: 'Sex', color: '#B47999', prompt: 'Did you have sex?', options: [
     { label: 'Yes', icon: sexIcon },
     { label: 'No', icon: sexIcon, negated: true },
   ] },
@@ -688,12 +698,10 @@ function WellbeingCard({
   const todayKey = getDateKey(today);
   const selectedKey = section === 'tracker' ? todayKey : getDateKey(selectedDay);
   const entry = entries[selectedKey];
-  const todayEntry = entries[todayKey];
   const canEdit = section === 'tracker' || selectedKey < todayKey;
   const extra = kind === 'mood' || kind === 'workout' || kind === 'water' ? undefined : extraCategories[kind];
   const title = kind === 'mood' ? 'Mood' : kind === 'workout' ? 'Workout' : kind === 'water' ? 'Water' : extra!.title;
   const accent = kind === 'mood' ? (entry === undefined ? '#5987AC' : moodOptions[entry].color) : kind === 'sleep' && entry !== undefined ? sleepColor(entry) : kind === 'workout' ? '#D78345' : kind === 'water' ? '#5796CD' : extra!.color;
-  const showCalendar = todayEntry !== undefined;
   const goToDay = (date: Date) => {
     if (date < minimumTaskDate || getDateKey(date) > todayKey) return;
     setSelectedDay(date);
@@ -704,11 +712,9 @@ function WellbeingCard({
     <View style={styles.wellbeingCard}>
       <View style={styles.wellbeingCardHeader}>
         <View style={styles.wellbeingTitleRow}>
-          {extra?.headerIcon ? (
-            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-              <Path d={extra.headerIcon} stroke={accent} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            </Svg>
-          ) : <View style={[styles.wellbeingDot, section === 'tracker' && styles.trackerDot, { backgroundColor: accent }]} />}
+          <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+            <Path d={categoryIcons[kind]} stroke={kind === 'sleep' ? extraCategories.sleep.color : accent} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
           <Text style={styles.wellbeingCardTitle}>{title}</Text>
         </View>
         {kind !== 'water' && section === 'wellbeing' && (
@@ -804,7 +810,7 @@ function WellbeingCard({
         </>
       )}
       {kind === 'water' && <Text style={styles.wellbeingPrompt}>Your water tracker will appear here.</Text>}
-      {section === 'wellbeing' && showCalendar && (
+      {section === 'wellbeing' && (
         <View style={styles.wellbeingHistory}>
           <View style={styles.wellbeingHistoryHeader}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Previous month for ${title}`} disabled={month.getFullYear() === 2027 && month.getMonth() === 0} onPress={() => setMonth(date => new Date(date.getFullYear(), date.getMonth() - 1, 1))} hitSlop={8}><Text style={[styles.wellbeingArrow, month.getFullYear() === 2027 && month.getMonth() === 0 && styles.calendarNavDisabled]}>‹</Text></Pressable>
@@ -1428,8 +1434,6 @@ const styles = StyleSheet.create({
   wellbeingCard: { backgroundColor: '#FFFFFF', borderRadius: 18, borderWidth: 1, borderColor: '#EEEDE9', padding: 16, marginBottom: 14 },
   wellbeingCardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   wellbeingTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  wellbeingDot: { width: 9, height: 9, borderRadius: 5 },
-  trackerDot: { width: 6, height: 6, borderRadius: 3 },
   wellbeingCardTitle: { color: ink, fontSize: 16, fontFamily: 'JosefinSans_600SemiBold' },
   wellbeingDayNav: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   wellbeingDate: { color: '#777671', fontSize: 11, fontFamily: 'JosefinSans_500Medium' },

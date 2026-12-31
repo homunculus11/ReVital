@@ -1,8 +1,8 @@
 # ReVital
 
-ReVital is a personal productivity app prototype for Android, built with React Native and Expo. Version **0.2.0** adds a dedicated deadlines section alongside daily tasks.
+ReVital is a personal productivity app prototype for Android, built with React Native and Expo. Version **0.3.0** adds Wellbeing and Tracker sections for personal entries and calendar history.
 
-## 0.2.0 prototype
+## 0.3.0 prototype
 
 - Premium black, white, and neutral gray palette
 - Josefin Sans typography
@@ -18,10 +18,12 @@ ReVital is a personal productivity app prototype for Android, built with React N
 - The task menu closes when tapping outside it, changing dates, or switching pages
 - Task count is derived from the selected day's task list
 - Date selection moves with a smooth animation
-- Animated bottom navigation for Home, Plan, Track, and Progress
-- Plan, Track, and Progress are blank placeholder pages
+- Record mood, workout, sleep, medication, period, sex and screen time in Tracker
+- View calendar history and edit previous entries in Wellbeing
+- Animated bottom navigation for Home, Wellbeing, Track, and Progress
+- Track and Progress are blank placeholder pages
 
-Tasks are held in memory and reset when the app restarts. Settings, tracking, and reminders are not implemented yet.
+Tasks and deadlines are held in memory and reset when the app restarts. Wellbeing entries are stored locally. Water tracking, settings, and reminders are not implemented yet.
 
 ## Stack
 
