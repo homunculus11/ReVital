@@ -158,9 +158,10 @@ function AddTaskButton({ onPress }: { onPress: () => void }) {
   );
 }
 
-function TaskMenu({ onPress, buttonRef }: { onPress: () => void; buttonRef?: (instance: ComponentRef<typeof Pressable> | null) => void }) {
+function TaskMenu({ onPress }: { onPress: (button: ComponentRef<typeof Pressable>) => void }) {
+  const button = useRef<ComponentRef<typeof Pressable>>(null);
   return (
-    <Pressable ref={buttonRef} accessibilityRole="button" accessibilityLabel="Task options" onPress={onPress} style={styles.taskMore}>
+    <Pressable ref={button} accessibilityRole="button" accessibilityLabel="Task options" onPress={() => button.current && onPress(button.current)} style={styles.taskMore}>
       <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
         <Circle cx="10" cy="4.5" r="1.15" fill="#888782" />
         <Circle cx="10" cy="10" r="1.15" fill="#888782" />
@@ -240,14 +241,13 @@ function TaskRows({ tasks, scroll, children, scrollRef, viewport, maxScroll }: {
   return <View>{ids.map(id => children(byId.get(id)!, state))}</View>;
 }
 
-function DraggableTaskRow({ taskId, state, card, viewport, onDragStart, onFinish, menuOpen, children }: {
+function DraggableTaskRow({ taskId, state, card, viewport, onDragStart, onFinish, children }: {
   taskId: string;
   state: DragState;
   card: AnimatedRef<View>;
   viewport: AnimatedRef<View>;
   onDragStart: () => void;
   onFinish: (ids: string[] | null) => void;
-  menuOpen: boolean;
   children: (gesture: ReturnType<typeof Gesture.Pan>) => ReactNode;
 }) {
   const { order, heights, drag, scroll, positions } = state;
@@ -292,7 +292,7 @@ function DraggableTaskRow({ taskId, state, card, viewport, onDragStart, onFinish
       : current ? withTiming(destination, { duration: 115 }) : destination;
     return {
       transform: [{ translateY }, { scale: held ? 1.015 : 1 }],
-      zIndex: held ? 30 : menuOpen ? 20 : 0,
+      zIndex: held ? 30 : 0,
       elevation: held ? 6 : 0,
       backgroundColor: held ? '#FFFFFF' : 'transparent',
       shadowOpacity: held ? 0.12 : 0,
@@ -490,17 +490,11 @@ export default function App() {
   });
   const [selectedDate, setSelectedDate] = useState(minimumTaskDate);
   const [taskModalMode, setTaskModalMode] = useState<'closed' | 'editor'>('closed');
-  const [taskModalTaskId, setTaskModalTaskId] = useState<string | null>(null);
-  const [openTaskMenuId, setOpenTaskMenuId] = useState<string | null>(null);
+  const screenRef = useRef<View>(null);
+  const [menu, setMenu] = useState<{ id: string; top: number; right: number } | null>(null);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [taskEditorTitle, setTaskEditorTitle] = useState('');
-  const taskMenuButtonRef = useRef<ComponentRef<typeof Pressable> | null>(null);
-  const taskPopoverRef = useRef<ComponentRef<typeof View> | null>(null);
-  const [taskMenuBounds, setTaskMenuBounds] = useState<{
-    button: { x: number; y: number; width: number; height: number };
-    popover: { x: number; y: number; width: number; height: number };
-  } | null>(null);
-  const selectedMenuTask = tasks.find((task) => task.id === taskModalTaskId);
+  const selectedMenuTask = menu && tasks.find(task => task.id === menu.id);
   const visibleTasks = tasks.filter((task) => task.date === getDateKey(selectedDate));
   const taskCountLabel = `${visibleTasks.length} ${visibleTasks.length === 1 ? 'task' : 'tasks'}`;
   const [fontsLoaded] = useFonts({
@@ -511,61 +505,42 @@ export default function App() {
     JosefinSans_700Bold,
   });
 
-  useEffect(() => {
-    if (!openTaskMenuId) {
-      setTaskMenuBounds(null);
-      return;
-    }
-    const frame = requestAnimationFrame(() => {
-      taskMenuButtonRef.current?.measureInWindow((x, y, width, height) => {
-        const button = { x, y, width, height };
-        taskPopoverRef.current?.measureInWindow((popoverX, popoverY, popoverWidth, popoverHeight) => {
-          setTaskMenuBounds({
-            button,
-            popover: { x: popoverX, y: popoverY, width: popoverWidth, height: popoverHeight },
-          });
-        });
-      });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [openTaskMenuId]);
-
   const closeTaskModal = () => {
     setTaskModalMode('closed');
-    setTaskModalTaskId(null);
     setEditingTaskId(null);
     setTaskEditorTitle('');
   };
 
   const openNewTask = () => {
-    setTaskModalTaskId(null);
+    setMenu(null);
     setEditingTaskId(null);
     setTaskEditorTitle('');
     setTaskModalMode('editor');
   };
 
-  const openTaskMenu = (task: Task) => {
-    const isAlreadyOpen = openTaskMenuId === task.id;
-    setTaskModalTaskId(isAlreadyOpen ? null : task.id);
-    setOpenTaskMenuId(isAlreadyOpen ? null : task.id);
-  };
-
-  const dismissTaskMenuOutside = (event: { nativeEvent: { pageX: number; pageY: number } }) => {
-    if (!openTaskMenuId || !taskMenuBounds) return;
-    const { pageX, pageY } = event.nativeEvent;
-    const isInside = (bounds: { x: number; y: number; width: number; height: number }) =>
-      pageX >= bounds.x && pageX <= bounds.x + bounds.width && pageY >= bounds.y && pageY <= bounds.y + bounds.height;
-    if (!isInside(taskMenuBounds.button) && !isInside(taskMenuBounds.popover)) {
-      setOpenTaskMenuId(null);
-      setTaskModalTaskId(null);
+  const openTaskMenu = (id: string, button: ComponentRef<typeof Pressable>) => {
+    if (menu?.id === id) {
+      setMenu(null);
+      return;
     }
+    button.measureInWindow((x, y, width, height) => {
+      screenRef.current?.measureInWindow((left, top, screenWidth, screenHeight) => {
+        const below = y - top + height;
+        const menuHeight = 90;
+        setMenu({
+          id,
+          top: below + menuHeight <= screenHeight ? below : Math.max(0, y - top - menuHeight),
+          right: Math.max(0, screenWidth - (x - left + width)),
+        });
+      });
+    });
   };
 
   const editSelectedTask = () => {
     if (!selectedMenuTask) return;
     setEditingTaskId(selectedMenuTask.id);
     setTaskEditorTitle(selectedMenuTask.title);
-    setOpenTaskMenuId(null);
+    setMenu(null);
     setTaskModalMode('editor');
   };
 
@@ -584,11 +559,9 @@ export default function App() {
     closeTaskModal();
   };
 
-  const deleteSelectedTask = () => {
-    if (!taskModalTaskId) return;
-    setTasks((currentTasks) => currentTasks.filter((task) => task.id !== taskModalTaskId));
-    setTaskModalTaskId(null);
-    setOpenTaskMenuId(null);
+  const deleteTask = (taskId: string) => {
+    setTasks((currentTasks) => currentTasks.filter((task) => task.id !== taskId));
+    setMenu(null);
   };
 
   const toggleTaskCompleted = (taskId: string) => {
@@ -597,9 +570,13 @@ export default function App() {
     ));
   };
 
+  const selectDate = useCallback((date: Date) => {
+    setMenu(null);
+    setSelectedDate(date);
+  }, []);
+
   const beginTaskDrag = useCallback(() => {
-    setOpenTaskMenuId(null);
-    setTaskModalTaskId(null);
+    setMenu(null);
   }, []);
 
   const finishTaskDrop = useCallback((ids: string[] | null) => {
@@ -621,7 +598,7 @@ export default function App() {
     <GestureHandlerRootView style={styles.gestureRoot}>
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" />
-      <View style={styles.screen} onTouchStartCapture={dismissTaskMenuOutside}>
+      <View ref={screenRef} collapsable={false} style={styles.screen} onTouchStart={menu ? () => setMenu(null) : undefined}>
         <View style={styles.topBar}>
           <View style={styles.brandLockup}>
             <Text style={styles.brandName}>ReVital</Text>
@@ -639,10 +616,11 @@ export default function App() {
             showsVerticalScrollIndicator={false}
             removeClippedSubviews={false}
             scrollEventThrottle={16}
+            onScrollBeginDrag={() => setMenu(null)}
             onScroll={trackScroll}
             onContentSizeChange={(_, height) => { contentHeight.value = height; }}
           >
-            <DateSelector selectedDate={selectedDate} onSelect={setSelectedDate} />
+            <DateSelector selectedDate={selectedDate} onSelect={selectDate} />
             <View style={styles.sectionHeading}>
               <View>
                 <Text style={styles.sectionTitle}>Your tasks</Text>
@@ -662,45 +640,20 @@ export default function App() {
                   state={state}
                   card={taskListRef}
                   viewport={viewport}
-                  menuOpen={openTaskMenuId === task.id}
                   onDragStart={beginTaskDrag}
                   onFinish={finishTaskDrop}
                 >
                   {(dragGesture) => (
                     <>
-                      <View style={[styles.taskRow, openTaskMenuId === task.id && styles.taskRowOpen]}>
+                      <View style={styles.taskRow}>
                         <TaskCheck checked={task.completed} onToggle={() => toggleTaskCompleted(task.id)} />
                         <GestureDetector gesture={dragGesture}>
                           <View accessible accessibilityLabel={`${task.title}. Long press to reorder`} style={styles.taskCopy}>
                             <Text style={task.completed ? styles.taskTitleDone : styles.taskTitle}>{task.title}</Text>
                           </View>
                         </GestureDetector>
-                        <View style={styles.taskActions}>
-                          <TaskMenu
-                            buttonRef={openTaskMenuId === task.id ? (instance) => { taskMenuButtonRef.current = instance; } : undefined}
-                            onPress={() => openTaskMenu(task)}
-                          />
-                          {openTaskMenuId === task.id && (
-                            <View ref={taskPopoverRef} style={styles.taskPopover}>
-                              <Pressable accessibilityRole="button" onPress={editSelectedTask} style={styles.taskPopoverItem}>
-                                <View style={styles.taskPopoverIcon}>
-                                  <Svg width={16} height={16} viewBox="0 0 20 20" fill="none">
-                                    <Path d="m4 13.9-.7 3 3-.7L16.1 6.4a1.7 1.7 0 0 0-2.4-2.4L4 13.9Z" stroke="#383835" strokeWidth="1.45" strokeLinejoin="round" />
-                                    <Path d="m12.7 5 2.4 2.4" stroke="#383835" strokeWidth="1.45" />
-                                  </Svg>
-                                </View>
-                                <Text style={styles.taskOptionText}>Edit</Text>
-                              </Pressable>
-                              <Pressable accessibilityRole="button" onPress={deleteSelectedTask} style={[styles.taskPopoverItem, styles.taskPopoverLastItem]}>
-                                <View style={[styles.taskPopoverIcon, styles.deletePopoverIcon]}>
-                                  <Svg width={16} height={16} viewBox="0 0 20 20" fill="none">
-                                    <Path d="M4.7 6.2h10.6m-9.4 0 .6 10h7l.6-10M7.5 6.2V4.5h5v1.7m-4 2.4v5.4m3-5.4v5.4" stroke="#A64C49" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
-                                  </Svg>
-                                </View>
-                                <Text style={styles.deleteTaskText}>Delete</Text>
-                              </Pressable>
-                            </View>
-                          )}
+                        <View style={styles.taskActions} onTouchStart={event => event.stopPropagation()}>
+                          <TaskMenu onPress={button => openTaskMenu(task.id, button)} />
                         </View>
                       </View>
                       <View style={[styles.taskDivider, task === visibleTasks[visibleTasks.length - 1] && { opacity: 0 }]} />
@@ -717,9 +670,33 @@ export default function App() {
         )}
         <BottomNavigation
           activeTab={activeTab}
-          onSelect={setActiveTab}
+          onSelect={tab => { setMenu(null); setActiveTab(tab); }}
           onAddTask={openNewTask}
         />
+        {menu && selectedMenuTask && (
+          <View
+            style={[styles.taskPopover, { top: menu.top, right: menu.right }]}
+            onTouchStart={event => event.stopPropagation()}
+          >
+            <Pressable accessibilityRole="button" onPress={editSelectedTask} style={styles.taskPopoverItem}>
+              <View style={styles.taskPopoverIcon}>
+                <Svg width={16} height={16} viewBox="0 0 20 20" fill="none">
+                  <Path d="m4 13.9-.7 3 3-.7L16.1 6.4a1.7 1.7 0 0 0-2.4-2.4L4 13.9Z" stroke="#383835" strokeWidth="1.45" strokeLinejoin="round" />
+                  <Path d="m12.7 5 2.4 2.4" stroke="#383835" strokeWidth="1.45" />
+                </Svg>
+              </View>
+              <Text style={styles.taskOptionText}>Edit</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => deleteTask(selectedMenuTask.id)} style={[styles.taskPopoverItem, styles.taskPopoverLastItem]}>
+              <View style={[styles.taskPopoverIcon, styles.deletePopoverIcon]}>
+                <Svg width={16} height={16} viewBox="0 0 20 20" fill="none">
+                  <Path d="M4.7 6.2h10.6m-9.4 0 .6 10h7l.6-10M7.5 6.2V4.5h5v1.7m-4 2.4v5.4m3-5.4v5.4" stroke="#A64C49" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
+                </Svg>
+              </View>
+              <Text style={styles.deleteTaskText}>Delete</Text>
+            </Pressable>
+          </View>
+        )}
         <Modal
           transparent
           visible={taskModalMode !== 'closed'}
@@ -830,7 +807,6 @@ const styles = StyleSheet.create({
   taskListHeader: { height: 36, alignItems: 'flex-end', justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: '#F0EFEC' },
   taskRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center' },
   taskCheckButton: { width: 32, height: 42, alignItems: 'center', justifyContent: 'center' },
-  taskRowOpen: { zIndex: 20, elevation: 20 },
   taskCopy: { flex: 1, marginLeft: 12 },
   taskTitle: { fontSize: 13, color: '#292928', fontFamily: 'JosefinSans_500Medium' },
   taskTitleDone: { fontSize: 13, color: '#9B9A96', textDecorationLine: 'line-through', textDecorationColor: ink, fontFamily: 'JosefinSans_400Regular' },
@@ -838,8 +814,6 @@ const styles = StyleSheet.create({
   taskMore: { width: 24, height: 32, alignItems: 'center', justifyContent: 'center' },
   taskPopover: {
     position: 'absolute',
-    top: 34,
-    right: 0,
     width: 148,
     paddingHorizontal: 12,
     backgroundColor: '#FFFFFF',
