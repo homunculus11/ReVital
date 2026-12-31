@@ -39,7 +39,7 @@ const line = '#E9E8E4';
 
 type IconName = 'home' | 'plan' | 'track' | 'progress' | 'settings';
 type TabName = 'home' | 'plan' | 'track' | 'progress';
-type Task = { id: string; title: string; completed: boolean; date: string; time?: string };
+type Task = { id: string; title: string; completed: boolean; date: string; time?: string; kind?: 'daily' | 'deadline' };
 
 const minimumTaskDate = new Date(2027, 0, 1);
 const starterTasks: Task[] = [
@@ -609,6 +609,7 @@ export default function App() {
   const screenRef = useRef<ComponentRef<typeof View>>(null);
   const [menu, setMenu] = useState<{ id: string; top: number; right: number } | null>(null);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
+  const [editorKind, setEditorKind] = useState<'daily' | 'deadline'>('daily');
   const [taskEditorTitle, setTaskEditorTitle] = useState('');
   const [taskEditorDate, setTaskEditorDate] = useState<Date | null>(minimumTaskDate);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -618,7 +619,14 @@ export default function App() {
   const [hour, setHour] = useState(9);
   const [minute, setMinute] = useState(0);
   const selectedMenuTask = menu && tasks.find(task => task.id === menu.id);
-  const visibleTasks = tasks.filter((task) => task.date === getDateKey(selectedDate));
+  const visibleTasks = tasks.filter((task) => task.kind !== 'deadline' && task.date === getDateKey(selectedDate));
+  const deadlines = tasks
+    .filter(task => task.kind === 'deadline')
+    .sort((a, b) => {
+      const first = `${a.date}T${a.time ?? '23:59'}`;
+      const second = `${b.date}T${b.time ?? '23:59'}`;
+      return first < second ? -1 : first > second ? 1 : 0;
+    });
   const taskCountLabel = `${visibleTasks.length} ${visibleTasks.length === 1 ? 'task' : 'tasks'}`;
   const [fontsLoaded] = useFonts({
     JosefinSans_300Light,
@@ -637,10 +645,12 @@ export default function App() {
 
   const openNewTask = () => {
     setMenu(null);
-    setHomeSection('daily');
+    const kind = activeTab === 'home' && homeSection === 'deadlines' ? 'deadline' : 'daily';
+    setEditorKind(kind);
+    if (kind === 'daily') setHomeSection('daily');
     setEditingTaskId(null);
     setTaskEditorTitle('');
-    setTaskEditorDate(selectedDate);
+    setTaskEditorDate(kind === 'deadline' ? null : selectedDate);
     setCalendarMonth(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
     setCalendarOpen(false);
     setMonthPickerOpen(false);
@@ -670,6 +680,7 @@ export default function App() {
 
   const editSelectedTask = () => {
     if (!selectedMenuTask) return;
+    setEditorKind(selectedMenuTask.kind === 'deadline' ? 'deadline' : 'daily');
     setEditingTaskId(selectedMenuTask.id);
     setTaskEditorTitle(selectedMenuTask.title);
     setTaskEditorDate(new Date(`${selectedMenuTask.date}T12:00:00`));
@@ -693,7 +704,7 @@ export default function App() {
       setTasks((currentTasks) => currentTasks.map((task) => task.id === editingTaskId ? { ...task, title, date: getDateKey(taskEditorDate), time } : task));
     } else {
       setTasks((currentTasks) => [
-        { id: `${Date.now()}`, title, completed: false, date: getDateKey(taskEditorDate), time },
+        { id: `${Date.now()}`, title, completed: false, date: getDateKey(taskEditorDate), time, kind: editorKind },
         ...currentTasks,
       ]);
     }
@@ -825,9 +836,33 @@ export default function App() {
             </View>
             </>
             ) : (
-              <View style={styles.deadlineEmpty}>
-                <Text style={styles.deadlineEmptyText}>No deadlines yet</Text>
-              </View>
+              <>
+                <View style={styles.sectionHeading}>
+                  <Text style={styles.sectionTitle}>Your deadlines</Text>
+                </View>
+                <View style={styles.taskList}>
+                  <View style={styles.taskListHeader}>
+                    <Text style={styles.countText}>{deadlines.length} {deadlines.length === 1 ? 'deadline' : 'deadlines'}</Text>
+                  </View>
+                  {deadlines.map((task, index) => (
+                    <View key={task.id}>
+                      <View style={styles.taskRow}>
+                        <TaskCheck checked={task.completed} onToggle={() => toggleTaskCompleted(task.id)} />
+                        <View style={styles.taskCopy}>
+                          <Text style={task.completed ? styles.taskTitleDone : styles.taskTitle}>{task.title}</Text>
+                          <Text style={styles.deadlineDate}>
+                            {new Date(`${task.date}T12:00:00`).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })}{task.time ? ` · ${task.time}` : ''}
+                          </Text>
+                        </View>
+                        <View style={styles.taskActions} onTouchStart={event => event.stopPropagation()}>
+                          <TaskMenu onPress={button => openTaskMenu(task.id, button)} />
+                        </View>
+                      </View>
+                      <View style={[styles.taskDivider, index === deadlines.length - 1 && { opacity: 0 }]} />
+                    </View>
+                  ))}
+                </View>
+              </>
             )}
           </AnimatedView.ScrollView>
           </View>
@@ -877,7 +912,7 @@ export default function App() {
               <Pressable style={StyleSheet.absoluteFill} onPress={closeTaskModal} />
               <ScrollView style={styles.modalCard} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
                 <View style={styles.modalHeader}>
-                  <Text style={styles.modalTitle}>{editingTaskId ? 'Edit task' : 'New task'}</Text>
+                  <Text style={styles.modalTitle}>{editorKind === 'deadline' ? (editingTaskId ? 'Edit deadline' : 'New deadline') : (editingTaskId ? 'Edit task' : 'New task')}</Text>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Close"
@@ -894,7 +929,7 @@ export default function App() {
                       onChangeText={setTaskEditorTitle}
                       onSubmitEditing={saveTask}
                       returnKeyType="done"
-                      placeholder="Enter a task..."
+                      placeholder={editorKind === 'deadline' ? 'Enter a deadline...' : 'Enter a task...'}
                       placeholderTextColor="#A5A49F"
                       style={styles.taskInput}
                     />
@@ -967,7 +1002,7 @@ export default function App() {
                         onPress={saveTask}
                         style={[styles.saveTaskButton, (!taskEditorTitle.trim() || !taskEditorDate) && styles.saveTaskButtonDisabled]}
                       >
-                        <Text style={styles.saveTaskButtonText}>{editingTaskId ? 'Save changes' : 'Add task'}</Text>
+                        <Text style={styles.saveTaskButtonText}>{editingTaskId ? 'Save changes' : editorKind === 'deadline' ? 'Add deadline' : 'Add task'}</Text>
                       </Pressable>
                     </View>
                 </>
@@ -1010,8 +1045,6 @@ const styles = StyleSheet.create({
   homeSectionSelected: { backgroundColor: '#FFFFFF' },
   homeSectionText: { color: muted, fontSize: 13, fontFamily: 'JosefinSans_500Medium' },
   homeSectionTextSelected: { color: ink, fontFamily: 'JosefinSans_600SemiBold' },
-  deadlineEmpty: { backgroundColor: '#FFFFFF', borderRadius: 18, borderWidth: 1, borderColor: '#EEEDE9', paddingVertical: 34, alignItems: 'center' },
-  deadlineEmptyText: { color: muted, fontSize: 13, fontFamily: 'JosefinSans_400Regular' },
   blankPage: { flex: 1, backgroundColor: paper },
   dateSelector: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 8 },
   dateArrow: { width: 32, height: 40, alignItems: 'center', justifyContent: 'center' },
@@ -1040,6 +1073,7 @@ const styles = StyleSheet.create({
   taskRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center' },
   taskCheckButton: { width: 32, height: 42, alignItems: 'center', justifyContent: 'center' },
   taskCopy: { flex: 1, marginLeft: 12 },
+  deadlineDate: { color: muted, fontSize: 11, marginTop: 5, fontFamily: 'JosefinSans_400Regular' },
   taskTitle: { fontSize: 13, color: '#292928', fontFamily: 'JosefinSans_500Medium' },
   taskTitleDone: { fontSize: 13, color: '#9B9A96', textDecorationLine: 'line-through', textDecorationColor: ink, fontFamily: 'JosefinSans_400Regular' },
   taskActions: { width: 24, height: 36, alignItems: 'center', justifyContent: 'center', zIndex: 2 },
