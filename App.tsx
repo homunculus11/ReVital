@@ -42,7 +42,7 @@ type IconName = 'home' | 'plan' | 'track' | 'progress' | 'settings';
 type TabName = 'home' | 'plan' | 'track' | 'progress';
 type Task = { id: string; title: string; completed: boolean; date: string; time?: string; kind?: 'daily' | 'deadline' };
 type WellbeingEntry = Record<string, number>;
-type ExtraKind = 'sleep' | 'medication' | 'period' | 'sex';
+type ExtraKind = 'sleep' | 'medication' | 'period' | 'sex' | 'screenTime';
 type CategoryKind = 'mood' | 'workout' | 'water' | ExtraKind;
 
 const medicationIcon = 'M7.3 16.7a4 4 0 0 1 0-5.7l3.7-3.7a4 4 0 0 1 5.7 5.7L13 16.7a4 4 0 0 1-5.7 0ZM9.2 9.2l5.6 5.6';
@@ -57,6 +57,19 @@ function sleepColor(hours: number) {
 function sleepLabel(value: number) {
   if (value >= 17) return ['Poor', 'Okay', 'Good'][value - 17] ?? 'Recorded';
   return `${value} ${value === 1 ? 'hour' : 'hours'}`;
+}
+
+function screenTimeColor(hours: number) {
+  const amount = Math.max(0, Math.min(1, hours / 24));
+  const start = [252, 231, 229];
+  const end = [220, 40, 40];
+  const channels = start.map((channel, index) => Math.round(channel + (end[index] - channel) * amount));
+  return `rgb(${channels.join(',')})`;
+}
+
+function durationLabel(hours: number) {
+  const whole = Math.floor(hours);
+  return `${whole} h${hours % 1 ? ' 30 min' : ''}`;
 }
 
 const extraCategories: Record<ExtraKind, { title: string; color: string; prompt: string; headerIcon?: string; options: { label: string; icon: string; negated?: boolean }[] }> = {
@@ -77,6 +90,7 @@ const extraCategories: Record<ExtraKind, { title: string; color: string; prompt:
     { label: 'Yes', icon: sexIcon },
     { label: 'No', icon: sexIcon, negated: true },
   ] },
+  screenTime: { title: 'Screen time', color: '#E0524D', prompt: 'How much time did you spend on screens?', options: [] },
 };
 
 function updateWellbeingEntry(entries: WellbeingEntry, date: string, value: number | null): WellbeingEntry {
@@ -588,13 +602,22 @@ function DateSelector({ selectedDate, onSelect }: { selectedDate: Date; onSelect
   );
 }
 
-function SleepSlider({ value, onChange }: { value: number | undefined; onChange: (value: number | null) => void }) {
+function DurationSlider({ kind, value, onChange }: { kind: 'sleep' | 'screenTime'; value: number | undefined; onChange: (value: number | null) => void }) {
+  const isScreenTime = kind === 'screenTime';
+  const maximum = isScreenTime ? 24 : 16;
+  const step = isScreenTime ? 0.5 : 1;
+  const color = isScreenTime ? '#E0524D' : '#8175A9';
+  const formatValue = (hours: number) => isScreenTime ? durationLabel(hours) : sleepLabel(hours);
   const [width, setWidth] = useState(0);
-  const [preview, setPreview] = useState<number | undefined>(value !== undefined && value <= 16 ? value : undefined);
+  const [preview, setPreview] = useState<number | undefined>(value !== undefined && value <= maximum ? value : undefined);
   useEffect(() => {
-    setPreview(value !== undefined && value <= 16 ? value : undefined);
-  }, [value]);
-  const valueAt = (x: number) => Math.max(0, Math.min(16, Math.round((x / Math.max(width, 1)) * 16)));
+    setPreview(value !== undefined && value <= maximum ? value : undefined);
+  }, [value, maximum]);
+  const valueAt = (x: number) => {
+    const position = Math.max(0, Math.min(1, x / Math.max(width, 1)));
+    const hours = isScreenTime ? (position <= 0.5 ? position * 12 : 6 + (position - 0.5) * 36) : position * 16;
+    return Math.round(hours / step) * step;
+  };
   const showValue = (next: number | undefined) => {
     setPreview(next);
   };
@@ -602,7 +625,7 @@ function SleepSlider({ value, onChange }: { value: number | undefined; onChange:
     .onUpdate(event => showValue(valueAt(event.x)))
     .onEnd((event, success) => {
       if (success) onChange(valueAt(event.x));
-      else showValue(value !== undefined && value <= 16 ? value : undefined);
+      else showValue(value !== undefined && value <= maximum ? value : undefined);
     });
   const tap = Gesture.Tap().runOnJS(true).onEnd((event, success) => {
     if (success) {
@@ -612,21 +635,24 @@ function SleepSlider({ value, onChange }: { value: number | undefined; onChange:
     }
   });
   const current = preview;
+  const position = current === undefined ? 0 : isScreenTime
+    ? (current <= 6 ? current / 12 : 0.5 + (current - 6) / 36)
+    : current / 16;
   return (
     <View style={styles.sleepSliderContainer}>
       <View style={styles.sleepSliderHeader}>
-        <Text style={styles.sleepSliderValue}>{current === undefined ? (value === undefined ? 'Select hours' : sleepLabel(value)) : sleepLabel(current)}</Text>
-        {value !== undefined && <Pressable accessibilityRole="button" accessibilityLabel="Clear sleep entry" onPress={() => { setPreview(undefined); onChange(null); }}><Text style={styles.sleepClear}>Clear</Text></Pressable>}
+        <Text style={styles.sleepSliderValue}>{current === undefined ? (value === undefined ? 'Select hours' : formatValue(value)) : formatValue(current)}</Text>
+        {value !== undefined && <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${isScreenTime ? 'screen time' : 'sleep'} entry`} onPress={() => { setPreview(undefined); onChange(null); }}><Text style={[styles.sleepClear, { color }]}>Clear</Text></Pressable>}
       </View>
       <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
         <View
           accessibilityRole="adjustable"
-          accessibilityLabel="Hours slept"
-          accessibilityValue={{ min: 0, max: 16, now: current, text: current === undefined ? 'Not set' : sleepLabel(current) }}
+          accessibilityLabel={isScreenTime ? 'Screen time' : 'Hours slept'}
+          accessibilityValue={{ min: 0, max: maximum, now: current, text: current === undefined ? 'Not set' : formatValue(current) }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={event => {
-            const change = event.nativeEvent.actionName === 'increment' ? 1 : -1;
-            const next = Math.max(0, Math.min(16, (current ?? 8) + change));
+            const change = event.nativeEvent.actionName === 'increment' ? step : -step;
+            const next = Math.max(0, Math.min(maximum, (current ?? (isScreenTime ? 6 : 8)) + change));
             showValue(next);
             onChange(next);
           }}
@@ -634,12 +660,12 @@ function SleepSlider({ value, onChange }: { value: number | undefined; onChange:
           style={styles.sleepSliderTouch}
         >
           <View pointerEvents="none" style={styles.sleepTrack}>
-            {current !== undefined && <View style={[styles.sleepTrackFill, { width: `${current / 16 * 100}%` }]} />}
+            {current !== undefined && <View style={[styles.sleepTrackFill, { width: `${position * 100}%`, backgroundColor: color }]} />}
           </View>
-          {current !== undefined && <View pointerEvents="none" style={[styles.sleepThumb, { left: `${current / 16 * 100}%` }]} />}
+          {current !== undefined && <View pointerEvents="none" style={[styles.sleepThumb, { left: `${position * 100}%`, backgroundColor: color }]} />}
         </View>
       </GestureDetector>
-      <View style={styles.sleepSliderEnds}><Text style={styles.sleepSliderEnd}>0 h</Text><Text style={styles.sleepSliderEnd}>8 h</Text><Text style={styles.sleepSliderEnd}>16 h</Text></View>
+      <View style={styles.sleepSliderEnds}><Text style={styles.sleepSliderEnd}>0 h</Text><Text style={styles.sleepSliderEnd}>{isScreenTime ? '6 h' : '8 h'}</Text><Text style={styles.sleepSliderEnd}>{maximum} h</Text></View>
     </View>
   );
 }
@@ -748,15 +774,15 @@ function WellbeingCard({
         </>
       )}
       {extra && !canEdit && (
-        <Text style={styles.wellbeingPrompt}>{entry === undefined ? `No ${extra.title.toLowerCase()} entry today` : `Today: ${kind === 'sleep' ? sleepLabel(entry) : extra.options[entry]?.label ?? 'Recorded'}`}</Text>
+        <Text style={styles.wellbeingPrompt}>{entry === undefined ? `No ${extra.title.toLowerCase()} entry today` : `Today: ${kind === 'sleep' ? sleepLabel(entry) : kind === 'screenTime' ? durationLabel(entry) : extra.options[entry]?.label ?? 'Recorded'}`}</Text>
       )}
-      {kind === 'sleep' && canEdit && (
+      {(kind === 'sleep' || kind === 'screenTime') && canEdit && (
         <>
-          <Text style={styles.wellbeingPrompt}>How many hours did you sleep?</Text>
-          <SleepSlider key={selectedKey} value={entry} onChange={value => onChange?.(selectedKey, value)} />
+          <Text style={styles.wellbeingPrompt}>{kind === 'sleep' ? 'How many hours did you sleep?' : extraCategories.screenTime.prompt}</Text>
+          <DurationSlider key={selectedKey} kind={kind} value={entry} onChange={value => onChange?.(selectedKey, value)} />
         </>
       )}
-      {extra && kind !== 'sleep' && canEdit && (
+      {extra && kind !== 'sleep' && kind !== 'screenTime' && canEdit && (
         <>
           <Text style={styles.wellbeingPrompt}>{extra.prompt}</Text>
           <View style={styles.workoutChoices}>
@@ -794,12 +820,12 @@ function WellbeingCard({
               const value = entries[key];
               const future = key > todayKey;
               const recorded = value !== undefined;
-              const color = kind === 'mood' && value !== undefined ? moodOptions[value].color : kind === 'sleep' && value !== undefined ? sleepColor(value) : kind === 'workout' && value === 2 ? '#B56560' : kind === 'workout' && value === 0 ? '#8E8D88' : accent;
+              const color = kind === 'mood' && value !== undefined ? moodOptions[value].color : kind === 'sleep' && value !== undefined ? sleepColor(value) : kind === 'screenTime' && value !== undefined ? screenTimeColor(value) : kind === 'workout' && value === 2 ? '#B56560' : kind === 'workout' && value === 0 ? '#8E8D88' : accent;
               const selected = key === selectedKey;
               return (
                 <Pressable key={key} accessibilityRole="button" accessibilityLabel={key} accessibilityState={{ selected, disabled: future || kind === 'water' }} disabled={future || kind === 'water'} onPress={() => goToDay(date)} style={styles.wellbeingCalendarCell}>
                   <View style={[styles.wellbeingCalendarDay, selected && styles.wellbeingCalendarSelected, recorded && { backgroundColor: color }]}>
-                    <Text style={[styles.wellbeingCalendarText, future && styles.wellbeingFuture, recorded && styles.wellbeingRecordedText, kind === 'sleep' && value !== undefined && value <= 16 && Math.abs(value - 8) >= 4 && styles.sleepLightCalendarText]}>{index + 1}</Text>
+                    <Text style={[styles.wellbeingCalendarText, future && styles.wellbeingFuture, recorded && styles.wellbeingRecordedText, kind === 'sleep' && value !== undefined && value <= 16 && Math.abs(value - 8) >= 4 && styles.sleepLightCalendarText, kind === 'screenTime' && value !== undefined && value < 18 && styles.screenTimeLightCalendarText]}>{index + 1}</Text>
                   </View>
                 </Pressable>
               );
@@ -881,7 +907,7 @@ export default function App() {
   const [tasks, setTasks] = useState<Task[]>(starterTasks);
   const [moodEntries, setMoodEntries] = useState<WellbeingEntry>({});
   const [workoutEntries, setWorkoutEntries] = useState<WellbeingEntry>({});
-  const [extraEntries, setExtraEntries] = useState<Record<ExtraKind, WellbeingEntry>>({ sleep: {}, medication: {}, period: {}, sex: {} });
+  const [extraEntries, setExtraEntries] = useState<Record<ExtraKind, WellbeingEntry>>({ sleep: {}, medication: {}, period: {}, sex: {}, screenTime: {} });
   const [waterEntries] = useState<WellbeingEntry>({});
   const [wellbeingStorage, setWellbeingStorage] = useState<'loading' | 'ready' | 'error'>('loading');
   const [wellbeingSaveError, setWellbeingSaveError] = useState(false);
@@ -948,6 +974,7 @@ export default function App() {
           medication: saved.extra?.medication ?? {},
           period: saved.extra?.period ?? {},
           sex: saved.extra?.sex ?? {},
+          screenTime: saved.extra?.screenTime ?? {},
         });
       }
       setWellbeingStorage('ready');
@@ -1213,7 +1240,7 @@ export default function App() {
                 <WellbeingCard key={`mood-${wellbeingSection}`} section={wellbeingSection} kind="mood" entries={moodEntries} today={wellbeingToday} onChange={(date, value) => setMoodEntries(current => updateWellbeingEntry(current, date, value))} />
                 <WellbeingCard key={`workout-${wellbeingSection}`} section={wellbeingSection} kind="workout" entries={workoutEntries} today={wellbeingToday} onChange={(date, value) => setWorkoutEntries(current => updateWellbeingEntry(current, date, value))} />
                 <WellbeingCard key={`water-${wellbeingSection}`} section={wellbeingSection} kind="water" entries={waterEntries} today={wellbeingToday} />
-                {(['sleep', 'medication', 'period', 'sex'] as const).map(kind => (
+                {(['sleep', 'medication', 'period', 'sex', 'screenTime'] as const).map(kind => (
                   <WellbeingCard key={`${kind}-${wellbeingSection}`} section={wellbeingSection} kind={kind} entries={extraEntries[kind]} today={wellbeingToday} onChange={(date, value) => setExtraEntries(current => ({ ...current, [kind]: updateWellbeingEntry(current[kind], date, value) }))} />
                 ))}
               </>
@@ -1440,6 +1467,7 @@ const styles = StyleSheet.create({
   wellbeingFuture: { color: '#D3D2CE' },
   wellbeingRecordedText: { color: '#FFFFFF' },
   sleepLightCalendarText: { color: '#3F3851' },
+  screenTimeLightCalendarText: { color: '#542828' },
   homeSections: { flexDirection: 'row', backgroundColor: '#EFEEEB', borderRadius: 14, padding: 4, marginBottom: 18 },
   homeSection: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
   homeSectionSelected: { backgroundColor: '#FFFFFF' },
