@@ -173,6 +173,16 @@ export function WaterPage({ water, day, picking, close }: {
                       }}><Text style={[s.label, unit === u && s.white]}>{u}</Text></Pressable>
                     ))}
                   </View>
+                  {!goalMode && <View style={s.presets}>
+                    <Text style={s.presetHeading}>QUICK AMOUNTS</Text>
+                    <View style={s.presetRow}>
+                      {[200, 400, 600].map(size => (
+                        <Pressable key={size} accessibilityRole="button" accessibilityLabel={`Set amount to ${display(size, unit)} ${unit}`} onPress={() => editVolume(size, unit)} style={s.presetButton}>
+                          <Text style={s.presetText}>+ {display(size, unit)} {unit}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>}
                   {exceedsLimit ? (
                     <Text accessibilityRole="alert" style={s.volumeError}>Maximum volume is {unit === 'ml' ? '100,000 ml' : 'approximately 3,381.4 oz'}.</Text>
                   ) : valid && !goalMode ? (
@@ -308,6 +318,11 @@ const s = StyleSheet.create({
   tile: { width: '32%', paddingVertical: 13, paddingHorizontal: 3, borderRadius: 16, backgroundColor: 'white', alignItems: 'center', gap: 4 },
   input: { fontSize: 32, textAlign: 'center', fontFamily: bold, color: '#171717', padding: 14, backgroundColor: 'white', borderRadius: 14 },
   chip: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44, marginTop: 10, borderRadius: 12, backgroundColor: 'white' },
+  presets: { marginTop: 20 },
+  presetHeading: { fontFamily: bold, fontSize: 10, letterSpacing: 1, color: '#7A8A96', marginBottom: 9 },
+  presetRow: { flexDirection: 'row', gap: 8 },
+  presetButton: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 42, borderRadius: 21, backgroundColor: '#E5F1FA' },
+  presetText: { fontFamily: bold, fontSize: 13, color: '#276FAF' },
   active: { backgroundColor: '#276FAF' },
   white: { color: 'white' },
   save: { backgroundColor: '#171717', borderRadius: 15, alignItems: 'center', padding: 18, marginTop: 20 },
