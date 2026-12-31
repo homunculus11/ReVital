@@ -699,15 +699,16 @@ function WellbeingCard({
   const todayKey = getDateKey(today);
   const selectedKey = section === 'tracker' ? todayKey : getDateKey(selectedDay);
   const entry = entries[selectedKey];
+  const todayEntry = entries[todayKey];
   const canEdit = section === 'tracker' || (section === 'wellbeing' && editingDay);
+  const accentEntry = canEdit ? entry : todayEntry;
   const extra = kind === 'mood' || kind === 'workout' || kind === 'water' ? undefined : extraCategories[kind];
   const title = kind === 'mood' ? 'Mood' : kind === 'workout' ? 'Workout' : kind === 'water' ? 'Water' : extra!.title;
-  const accent = kind === 'mood' ? (entry === undefined ? '#5987AC' : moodOptions[entry].color) : kind === 'sleep' && entry !== undefined ? sleepColor(entry) : kind === 'workout' ? '#D78345' : kind === 'water' ? '#5796CD' : extra!.color;
+  const accent = kind === 'mood' ? (accentEntry === undefined ? '#5987AC' : moodOptions[accentEntry].color) : kind === 'sleep' && accentEntry !== undefined ? sleepColor(accentEntry) : kind === 'workout' ? '#D78345' : kind === 'water' ? '#5796CD' : extra!.color;
   const goToDay = (date: Date) => {
     if (date < minimumTaskDate || getDateKey(date) > todayKey) return;
     if (editingDay && getDateKey(date) === getDateKey(selectedDay)) {
       setEditingDay(false);
-      setSelectedDay(new Date(today));
       return;
     }
     setSelectedDay(date);
@@ -718,7 +719,6 @@ function WellbeingCard({
     onChange?.(selectedKey, value);
     if (section === 'wellbeing') {
       setEditingDay(false);
-      setSelectedDay(new Date(today));
     }
   };
 
@@ -732,15 +732,13 @@ function WellbeingCard({
           <Text style={styles.wellbeingCardTitle}>{title}</Text>
         </View>
       </View>
-      {section === 'wellbeing' && editingDay && (
+      <ExpandableSection open={canEdit && kind !== 'water'}>
+      {section === 'wellbeing' && (
         <Text style={styles.wellbeingEditingDate}>
           {selectedDay.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
         </Text>
       )}
-      {kind === 'mood' && !canEdit && (
-        <Text style={styles.wellbeingPrompt}>{entry === undefined ? 'No mood recorded today' : `Today: ${moodOptions[entry].label}`}</Text>
-      )}
-      {kind === 'mood' && canEdit && (
+      {kind === 'mood' && (
         <>
           <Text style={styles.wellbeingPrompt}>{selectedKey === todayKey ? 'How are you feeling today?' : 'How did you feel?'}</Text>
           <View style={styles.moodChoices}>
@@ -761,10 +759,7 @@ function WellbeingCard({
           </View>
         </>
       )}
-      {kind === 'workout' && !canEdit && (
-        <Text style={styles.wellbeingPrompt}>{entry === undefined ? 'No workout recorded today' : `Today: ${entry === 1 ? 'Yes' : entry === 2 ? 'No' : 'Rest day'}`}</Text>
-      )}
-      {kind === 'workout' && canEdit && (
+      {kind === 'workout' && (
         <>
           <Text style={styles.wellbeingPrompt}>{selectedKey === todayKey ? 'Did you work out today?' : 'Did you work out?'}</Text>
           <View style={styles.workoutChoices}>
@@ -787,16 +782,13 @@ function WellbeingCard({
           </View>
         </>
       )}
-      {extra && !canEdit && (
-        <Text style={styles.wellbeingPrompt}>{entry === undefined ? `No ${extra.title.toLowerCase()} entry today` : `Today: ${kind === 'sleep' ? sleepLabel(entry) : kind === 'screenTime' ? durationLabel(entry) : extra.options[entry]?.label ?? 'Recorded'}`}</Text>
-      )}
-      {(kind === 'sleep' || kind === 'screenTime') && canEdit && (
+      {(kind === 'sleep' || kind === 'screenTime') && (
         <>
           <Text style={styles.wellbeingPrompt}>{kind === 'sleep' ? 'How many hours did you sleep?' : extraCategories.screenTime.prompt}</Text>
           <DurationSlider key={selectedKey} kind={kind} value={entry} onChange={selectEntry} />
         </>
       )}
-      {extra && kind !== 'sleep' && kind !== 'screenTime' && canEdit && (
+      {extra && kind !== 'sleep' && kind !== 'screenTime' && (
         <>
           <Text style={styles.wellbeingPrompt}>{extra.prompt}</Text>
           <View style={styles.workoutChoices}>
@@ -817,6 +809,18 @@ function WellbeingCard({
           </View>
         </>
       )}
+      </ExpandableSection>
+      <ExpandableSection open={!canEdit && kind !== 'water'}>
+        {kind === 'mood' && (
+          <Text style={styles.wellbeingPrompt}>{todayEntry === undefined ? 'No mood recorded today' : `Today: ${moodOptions[todayEntry].label}`}</Text>
+        )}
+        {kind === 'workout' && (
+          <Text style={styles.wellbeingPrompt}>{todayEntry === undefined ? 'No workout recorded today' : `Today: ${todayEntry === 1 ? 'Yes' : todayEntry === 2 ? 'No' : 'Rest day'}`}</Text>
+        )}
+        {extra && (
+          <Text style={styles.wellbeingPrompt}>{todayEntry === undefined ? `No ${extra.title.toLowerCase()} entry today` : `Today: ${kind === 'sleep' ? sleepLabel(todayEntry) : kind === 'screenTime' ? durationLabel(todayEntry) : extra.options[todayEntry]?.label ?? 'Recorded'}`}</Text>
+        )}
+      </ExpandableSection>
       {kind === 'water' && <Text style={styles.wellbeingPrompt}>Your water tracker will appear here.</Text>}
       {section === 'wellbeing' && (
         <View style={styles.wellbeingHistory}>
