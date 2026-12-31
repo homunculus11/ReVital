@@ -130,11 +130,12 @@ export function WaterPage({ water, day, picking, close }: {
         </View>
         {failed && <Text style={s.notice}>Couldn’t save your changes on this device.</Text>}
         <Glass fraction={fraction} />
-        <Pressable accessibilityRole="button" accessibilityLabel="Change daily water goal" onPress={() => { editVolume(data.goal, data.unit); setGoalMode(true); }}>
-          <Text style={s.total}>{display(total, data.unit)} <Text style={{ color: '#9A9A96' }}>/ {format(data.goal)}</Text></Text>
-          <Text style={[s.small, { textAlign: 'center' }]}>Tap to edit goal</Text>
+        <Pressable style={s.progressRow} accessibilityRole="button" accessibilityLabel={`${format(total)} of ${format(data.goal)}. Change daily water goal`} onPress={() => { editVolume(data.goal, data.unit); setGoalMode(true); }}>
+          <Text style={s.total}>{display(total, data.unit)}<Text style={s.goal}> / {format(data.goal)}</Text></Text>
+          <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
+            <Path d="M4 16.5 16.5 4a2.5 2.5 0 0 1 3.5 3.5L7.5 20 3 21Z M14.5 6l3.5 3.5" stroke="#868682" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
         </Pressable>
-        <Text style={s.summary}>{Math.floor(fraction * 100)}%  ·  {total >= data.goal ? 'Goal reached' : format(data.goal - total) + ' left'}</Text>
         <Text style={s.heading}>Today’s drinks</Text>
         {!logs.length && <Text style={s.small}>Tap + to log your first drink.</Text>}
         {logs.map(log => (
@@ -170,7 +171,7 @@ export function WaterPage({ water, day, picking, close }: {
                       <Pressable key={u} style={[s.chip, unit === u && s.active]} onPress={() => {
                         if (valid) editVolume(ml, u);
                         else setUnit(u);
-                      }}><Text style={[s.label, unit === u && s.white]}>{u}</Text></Pressable>
+                      }}><Text style={[s.label, { color: '#222222' }, unit === u && s.white]}>{u}</Text></Pressable>
                     ))}
                   </View>
                   {!goalMode && <View style={s.presets}>
@@ -178,15 +179,13 @@ export function WaterPage({ water, day, picking, close }: {
                     <View style={s.presetRow}>
                       {[200, 400, 600].map(size => (
                         <Pressable key={size} accessibilityRole="button" accessibilityLabel={`Set amount to ${display(size, unit)} ${unit}`} onPress={() => editVolume(size, unit)} style={s.presetButton}>
-                          <Text style={s.presetText}>+ {display(size, unit)} {unit}</Text>
+                          <Text style={s.presetText}>{display(size, unit)} {unit}</Text>
                         </Pressable>
                       ))}
                     </View>
                   </View>}
                   {exceedsLimit ? (
                     <Text accessibilityRole="alert" style={s.volumeError}>Maximum volume is {unit === 'ml' ? '100,000 ml' : 'approximately 3,381.4 oz'}.</Text>
-                  ) : valid && !goalMode ? (
-                    <Text style={s.summary}>Estimated water · {format(ml * drink!.percent / 100)}</Text>
                   ) : null}
                   <Pressable disabled={!valid} style={[s.save, !valid && { opacity: 0.4 }]} onPress={save}>
                     <Text style={[s.label, s.white]}>{goalMode ? 'Save goal' : 'Add drink'}</Text>
@@ -306,7 +305,9 @@ const s = StyleSheet.create({
   small: { fontSize: 11, fontFamily: medium, color: '#67737C', marginTop: 4 },
   notice: { margin: 18, fontFamily: medium, color: '#994343' },
   glass: { width: 200, height: 240, alignSelf: 'center', overflow: 'hidden', backgroundColor: '#E9F3F9', marginVertical: 18 },
-  total: { textAlign: 'center', fontSize: 34, fontFamily: bold, color: '#171717' },
+  progressRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, minHeight: 48 },
+  total: { flexShrink: 1, textAlign: 'center', fontSize: 34, fontFamily: bold, color: '#171717' },
+  goal: { fontSize: 23, fontFamily: medium, color: '#737370' },
   volumeError: { textAlign: 'center', fontSize: 14, fontFamily: medium, color: '#AC5353', marginTop: 10 },
   summary: { textAlign: 'center', fontSize: 14, fontFamily: medium, color: '#51687B', marginTop: 10 },
   heading: { fontSize: 18, fontFamily: bold, marginTop: 25, marginBottom: 10, color: '#171717' },
@@ -319,11 +320,11 @@ const s = StyleSheet.create({
   input: { fontSize: 32, textAlign: 'center', fontFamily: bold, color: '#171717', padding: 14, backgroundColor: 'white', borderRadius: 14 },
   chip: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44, marginTop: 10, borderRadius: 12, backgroundColor: 'white' },
   presets: { marginTop: 20 },
-  presetHeading: { fontFamily: bold, fontSize: 10, letterSpacing: 1, color: '#7A8A96', marginBottom: 9 },
+  presetHeading: { fontFamily: bold, fontSize: 10, letterSpacing: 1, color: '#858585', marginBottom: 9 },
   presetRow: { flexDirection: 'row', gap: 8 },
-  presetButton: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 42, borderRadius: 21, backgroundColor: '#E5F1FA' },
-  presetText: { fontFamily: bold, fontSize: 13, color: '#276FAF' },
-  active: { backgroundColor: '#276FAF' },
+  presetButton: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 42, borderRadius: 21, backgroundColor: '#EAEAE8' },
+  presetText: { fontFamily: bold, fontSize: 15, color: '#222222' },
+  active: { backgroundColor: '#171717' },
   white: { color: 'white' },
   save: { backgroundColor: '#171717', borderRadius: 15, alignItems: 'center', padding: 18, marginTop: 20 },
 });
