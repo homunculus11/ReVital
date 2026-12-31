@@ -44,11 +44,13 @@ type Task = { id: string; title: string; completed: boolean; date: string; time?
 type WellbeingEntry = Record<string, number>;
 
 const moodOptions = [
-  { label: 'Very low', color: '#31558B' },
-  { label: 'Low', color: '#5987AC' },
-  { label: 'Okay', color: '#8E9E9D' },
-  { label: 'Good', color: '#82A97F' },
-  { label: 'Great', color: '#43825B' },
+  { label: 'Very low', color: '#31558B', eyes: 'M7.5 7.2l2.5 1M14 8.2l2.5-1M8.8 9.4v1.2M15.2 9.4v1.2', mouth: 'M8 16.5c1.8-3 6.2-3 8 0' },
+  { label: 'Low', color: '#4978A5', eyes: 'M7.6 8l2.4.8M14 8.8l2.4-.8M8.8 10v1M15.2 10v1', mouth: 'M8.3 16c1.8-2.1 5.6-2.1 7.4 0' },
+  { label: 'Down', color: '#7196AD', eyes: 'M8.8 9v1.4M15.2 9v1.4', mouth: 'M8.5 15.7c2-1.3 5-1.3 7 0' },
+  { label: 'Okay', color: '#859A98', eyes: 'M8.8 9v1.4M15.2 9v1.4', mouth: 'M8.5 15h7' },
+  { label: 'Fine', color: '#96AD87', eyes: 'M8.8 9v1.4M15.2 9v1.4', mouth: 'M8.5 14.8c2 1.2 5 1.2 7 0' },
+  { label: 'Good', color: '#77A375', eyes: 'M8.8 9v1.4M15.2 9v1.4', mouth: 'M8 14c2.2 3 5.8 3 8 0' },
+  { label: 'Great', color: '#43825B', eyes: 'M7.5 9.5q1.3-1.7 2.6 0M13.9 9.5q1.3-1.7 2.6 0', mouth: 'M8 14c1 3.5 7 3.5 8 0Z' },
 ];
 
 const minimumTaskDate = new Date(2027, 0, 1);
@@ -604,8 +606,8 @@ function WellbeingCard({
                 <Pressable key={option.label} accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{ selected }} onPress={() => onChange?.(selectedKey, index)} style={styles.moodChoice}>
                   <View style={[styles.moodFace, { borderColor: option.color, backgroundColor: selected ? option.color : 'transparent' }]}>
                     <Svg width={27} height={27} viewBox="0 0 24 24" fill="none">
-                      <Path d="M8.5 8.5v1.4M15.5 8.5v1.4" stroke={selected ? '#FFFFFF' : option.color} strokeWidth="1.8" strokeLinecap="round" />
-                      <Path d={index < 2 ? 'M8.2 16c1.8-2.4 5.8-2.4 7.6 0' : index === 2 ? 'M8.5 15h7' : 'M8.2 14c1.8 2.5 5.8 2.5 7.6 0'} stroke={selected ? '#FFFFFF' : option.color} strokeWidth="1.6" strokeLinecap="round" />
+                      <Path d={option.eyes} stroke={selected ? '#FFFFFF' : option.color} strokeWidth="1.6" strokeLinecap="round" />
+                      <Path d={option.mouth} stroke={selected ? '#FFFFFF' : option.color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                     </Svg>
                   </View>
                   <Text numberOfLines={1} style={[styles.moodLabel, selected && { color: option.color }]}>{option.label}</Text>
@@ -623,7 +625,18 @@ function WellbeingCard({
           <Text style={styles.wellbeingPrompt}>{selectedKey === todayKey ? 'Did you work out today?' : 'Did you work out?'}</Text>
           <View style={styles.workoutChoices}>
             {([{ label: 'Yes', value: 1 }, { label: 'No', value: 2 }, { label: 'Rest day', value: 0 }] as const).map(option => (
-              <Pressable key={option.label} accessibilityRole="radio" accessibilityState={{ selected: entry === option.value }} onPress={() => onChange?.(selectedKey, option.value)} style={[styles.workoutChoice, entry === option.value && styles.workoutChoiceSelected]}>
+              <Pressable key={option.label} accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{ selected: entry === option.value }} onPress={() => onChange?.(selectedKey, option.value)} style={styles.workoutChoice}>
+                <View style={[styles.workoutIcon, entry === option.value && styles.workoutChoiceSelected]}>
+                  <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+                    <Path
+                      d={option.value === 1 ? 'M5 12.2l4.5 4.5L19 7' : option.value === 2 ? 'M7 7l10 10M17 7 7 17' : 'M16.6 4.5a7.5 7.5 0 1 0 3 12.4A7 7 0 0 1 16.6 4.5Z'}
+                      stroke={entry === option.value ? '#FFFFFF' : '#D78345'}
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </Svg>
+                </View>
                 <Text style={[styles.workoutChoiceText, entry === option.value && styles.workoutChoiceTextSelected]}>{option.label}</Text>
               </Pressable>
             ))}
@@ -786,8 +799,12 @@ export default function App() {
     AsyncStorage.getItem('revital.wellbeing.v1').then(raw => {
       if (!active) return;
       if (raw) {
-        const saved = JSON.parse(raw) as { mood?: WellbeingEntry; workout?: WellbeingEntry };
-        setMoodEntries(saved.mood ?? {});
+        const saved = JSON.parse(raw) as { version?: number; mood?: WellbeingEntry; workout?: WellbeingEntry };
+        const oldMoodScale = [0, 1, 3, 5, 6];
+        const mood = saved.mood ?? {};
+        setMoodEntries(saved.version === 2 ? mood : Object.fromEntries(
+          Object.entries(mood).map(([date, value]) => [date, oldMoodScale[value] ?? 3]),
+        ));
         setWorkoutEntries(saved.workout ?? {});
       }
       setWellbeingStorage('ready');
@@ -799,7 +816,7 @@ export default function App() {
 
   useEffect(() => {
     if (wellbeingStorage !== 'ready') return;
-    const value = JSON.stringify({ mood: moodEntries, workout: workoutEntries });
+    const value = JSON.stringify({ version: 2, mood: moodEntries, workout: workoutEntries });
     wellbeingSaveQueue.current = wellbeingSaveQueue.current
       .catch(() => {})
       .then(() => AsyncStorage.setItem('revital.wellbeing.v1', value))
@@ -1244,15 +1261,16 @@ const styles = StyleSheet.create({
   wellbeingDate: { color: '#777671', fontSize: 11, fontFamily: 'JosefinSans_500Medium' },
   wellbeingArrow: { color: '#777671', fontSize: 24, lineHeight: 28, paddingHorizontal: 4 },
   wellbeingPrompt: { color: '#777671', fontSize: 12, fontFamily: 'JosefinSans_400Regular', marginTop: 12, lineHeight: 18 },
-  moodChoices: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16, gap: 2 },
-  moodChoice: { flex: 1, alignItems: 'center', gap: 6 },
+  moodChoices: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 16, rowGap: 12 },
+  moodChoice: { width: '25%', alignItems: 'center', gap: 6 },
   moodFace: { width: 38, height: 38, borderRadius: 19, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   moodLabel: { color: muted, fontSize: 9, fontFamily: 'JosefinSans_500Medium' },
-  workoutChoices: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  workoutChoice: { flex: 1, borderWidth: 1, borderColor: '#EDEBE7', borderRadius: 12, minHeight: 38, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
+  workoutChoices: { flexDirection: 'row', marginTop: 14 },
+  workoutChoice: { flex: 1, alignItems: 'center', gap: 6 },
+  workoutIcon: { width: 38, height: 38, borderRadius: 19, borderWidth: 1.5, borderColor: '#D78345', alignItems: 'center', justifyContent: 'center' },
   workoutChoiceSelected: { borderColor: '#D78345', backgroundColor: '#D78345' },
   workoutChoiceText: { color: '#777671', fontSize: 12, fontFamily: 'JosefinSans_500Medium' },
-  workoutChoiceTextSelected: { color: '#FFFFFF' },
+  workoutChoiceTextSelected: { color: '#D78345' },
   wellbeingHistory: { borderTopWidth: 1, borderTopColor: '#F0EFEC', marginTop: 16, paddingTop: 8 },
   wellbeingHistoryHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 4 },
   wellbeingMonth: { color: ink, fontSize: 12, fontFamily: 'JosefinSans_600SemiBold' },
