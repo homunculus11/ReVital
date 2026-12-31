@@ -42,6 +42,35 @@ type IconName = 'home' | 'plan' | 'track' | 'progress' | 'settings';
 type TabName = 'home' | 'plan' | 'track' | 'progress';
 type Task = { id: string; title: string; completed: boolean; date: string; time?: string; kind?: 'daily' | 'deadline' };
 type WellbeingEntry = Record<string, number>;
+type ExtraKind = 'sleep' | 'medication' | 'period' | 'sex';
+type CategoryKind = 'mood' | 'workout' | 'water' | ExtraKind;
+
+const extraCategories: Record<ExtraKind, { title: string; color: string; prompt: string; options: { label: string; icon: string }[] }> = {
+  sleep: { title: 'Sleep', color: '#8175A9', prompt: 'How did you sleep?', options: [
+    { label: 'Poor', icon: 'M7.5 9.5v1M16.5 9.5v1M8 16c2-2.5 6-2.5 8 0' },
+    { label: 'Okay', icon: 'M7.5 9.5v1M16.5 9.5v1M8 15h8' },
+    { label: 'Good', icon: 'M7.5 9.5v1M16.5 9.5v1M8 14c2 2.5 6 2.5 8 0' },
+  ] },
+  medication: { title: 'Medication', color: '#719A91', prompt: 'Did you take your medication?', options: [
+    { label: 'Taken', icon: 'M5 12.2l4.5 4.5L19 7' },
+    { label: 'Not taken', icon: 'M7 7l10 10M17 7 7 17' },
+  ] },
+  period: { title: 'Period', color: '#C47782', prompt: 'Are you on your period?', options: [
+    { label: 'Yes', icon: 'M5 12.2l4.5 4.5L19 7' },
+    { label: 'No', icon: 'M7 7l10 10M17 7 7 17' },
+  ] },
+  sex: { title: 'Sex', color: '#B47999', prompt: 'Did you have sex?', options: [
+    { label: 'Yes', icon: 'M5 12.2l4.5 4.5L19 7' },
+    { label: 'No', icon: 'M7 7l10 10M17 7 7 17' },
+  ] },
+};
+
+function updateWellbeingEntry(entries: WellbeingEntry, date: string, value: number | null): WellbeingEntry {
+  const next = { ...entries };
+  if (value === null) delete next[date];
+  else next[date] = value;
+  return next;
+}
 
 const moodOptions = [
   { label: 'Very low', color: '#31558B', eyes: 'M7.5 7.2l2.5 1M14 8.2l2.5-1M8.8 9.4v1.2M15.2 9.4v1.2', mouth: 'M8 16.5c1.8-3 6.2-3 8 0' },
@@ -552,9 +581,9 @@ function WellbeingCard({
   today,
   section,
 }: {
-  kind: 'mood' | 'workout' | 'water';
+  kind: CategoryKind;
   entries: WellbeingEntry;
-  onChange?: (date: string, value: number) => void;
+  onChange?: (date: string, value: number | null) => void;
   today: Date;
   section: 'wellbeing' | 'tracker';
 }) {
@@ -565,9 +594,10 @@ function WellbeingCard({
   const entry = entries[selectedKey];
   const todayEntry = entries[todayKey];
   const canEdit = section === 'tracker' || selectedKey < todayKey;
-  const title = kind === 'mood' ? 'Mood' : kind === 'workout' ? 'Workout' : 'Water';
-  const accent = kind === 'mood' ? (entry === undefined ? '#5987AC' : moodOptions[entry].color) : kind === 'workout' ? '#D78345' : '#5796CD';
-  const showCalendar = kind === 'workout' ? todayEntry === 1 : todayEntry !== undefined;
+  const extra = kind === 'mood' || kind === 'workout' || kind === 'water' ? undefined : extraCategories[kind];
+  const title = kind === 'mood' ? 'Mood' : kind === 'workout' ? 'Workout' : kind === 'water' ? 'Water' : extra!.title;
+  const accent = kind === 'mood' ? (entry === undefined ? '#5987AC' : moodOptions[entry].color) : kind === 'workout' ? '#D78345' : kind === 'water' ? '#5796CD' : extra!.color;
+  const showCalendar = todayEntry !== undefined;
   const goToDay = (date: Date) => {
     if (date < minimumTaskDate || getDateKey(date) > todayKey) return;
     setSelectedDay(date);
@@ -603,7 +633,7 @@ function WellbeingCard({
             {moodOptions.map((option, index) => {
               const selected = entry === index;
               return (
-                <Pressable key={option.label} accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{ selected }} onPress={() => onChange?.(selectedKey, index)} style={styles.moodChoice}>
+                <Pressable key={option.label} accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{ selected }} onPress={() => onChange?.(selectedKey, selected ? null : index)} style={styles.moodChoice}>
                   <View style={[styles.moodFace, { borderColor: option.color, backgroundColor: selected ? option.color : 'transparent' }]}>
                     <Svg width={28} height={28} viewBox="0 0 24 24" fill="none" style={styles.moodFaceDrawing}>
                       <Path d={option.eyes} stroke={selected ? '#FFFFFF' : option.color} strokeWidth="1.6" strokeLinecap="round" />
@@ -625,7 +655,7 @@ function WellbeingCard({
           <Text style={styles.wellbeingPrompt}>{selectedKey === todayKey ? 'Did you work out today?' : 'Did you work out?'}</Text>
           <View style={styles.workoutChoices}>
             {([{ label: 'Yes', value: 1 }, { label: 'No', value: 2 }, { label: 'Rest day', value: 0 }] as const).map(option => (
-              <Pressable key={option.label} accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{ selected: entry === option.value }} onPress={() => onChange?.(selectedKey, option.value)} style={styles.workoutChoice}>
+              <Pressable key={option.label} accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{ selected: entry === option.value }} onPress={() => onChange?.(selectedKey, entry === option.value ? null : option.value)} style={styles.workoutChoice}>
                 <View style={[styles.workoutIcon, entry === option.value && styles.workoutChoiceSelected]}>
                   <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
                     <Path
@@ -640,6 +670,29 @@ function WellbeingCard({
                 <Text style={[styles.workoutChoiceText, entry === option.value && styles.workoutChoiceTextSelected]}>{option.label}</Text>
               </Pressable>
             ))}
+          </View>
+        </>
+      )}
+      {extra && !canEdit && (
+        <Text style={styles.wellbeingPrompt}>{entry === undefined ? `No ${extra.title.toLowerCase()} entry today` : `Today: ${extra.options[entry]?.label ?? 'Recorded'}`}</Text>
+      )}
+      {extra && canEdit && (
+        <>
+          <Text style={styles.wellbeingPrompt}>{extra.prompt}</Text>
+          <View style={styles.workoutChoices}>
+            {extra.options.map((option, index) => {
+              const selected = entry === index;
+              return (
+                <Pressable key={option.label} accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{ selected }} onPress={() => onChange?.(selectedKey, selected ? null : index)} style={styles.workoutChoice}>
+                  <View style={[styles.workoutIcon, { borderColor: extra.color }, selected && { backgroundColor: extra.color }]}>
+                    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+                      <Path d={option.icon} stroke={selected ? '#FFFFFF' : extra.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                    </Svg>
+                  </View>
+                  <Text style={[styles.workoutChoiceText, selected && { color: extra.color }]}>{option.label}</Text>
+                </Pressable>
+              );
+            })}
           </View>
         </>
       )}
@@ -747,6 +800,7 @@ export default function App() {
   const [tasks, setTasks] = useState<Task[]>(starterTasks);
   const [moodEntries, setMoodEntries] = useState<WellbeingEntry>({});
   const [workoutEntries, setWorkoutEntries] = useState<WellbeingEntry>({});
+  const [extraEntries, setExtraEntries] = useState<Record<ExtraKind, WellbeingEntry>>({ sleep: {}, medication: {}, period: {}, sex: {} });
   const [waterEntries] = useState<WellbeingEntry>({});
   const [wellbeingStorage, setWellbeingStorage] = useState<'loading' | 'ready' | 'error'>('loading');
   const [wellbeingSaveError, setWellbeingSaveError] = useState(false);
@@ -799,13 +853,19 @@ export default function App() {
     AsyncStorage.getItem('revital.wellbeing.v1').then(raw => {
       if (!active) return;
       if (raw) {
-        const saved = JSON.parse(raw) as { version?: number; mood?: WellbeingEntry; workout?: WellbeingEntry };
+        const saved = JSON.parse(raw) as { version?: number; mood?: WellbeingEntry; workout?: WellbeingEntry; extra?: Partial<Record<ExtraKind, WellbeingEntry>> };
         const oldMoodScale = [0, 1, 3, 5, 6];
         const mood = saved.mood ?? {};
         setMoodEntries(saved.version === 2 ? mood : Object.fromEntries(
           Object.entries(mood).map(([date, value]) => [date, oldMoodScale[value] ?? 3]),
         ));
         setWorkoutEntries(saved.workout ?? {});
+        setExtraEntries({
+          sleep: saved.extra?.sleep ?? {},
+          medication: saved.extra?.medication ?? {},
+          period: saved.extra?.period ?? {},
+          sex: saved.extra?.sex ?? {},
+        });
       }
       setWellbeingStorage('ready');
     }).catch(() => {
@@ -816,13 +876,13 @@ export default function App() {
 
   useEffect(() => {
     if (wellbeingStorage !== 'ready') return;
-    const value = JSON.stringify({ version: 2, mood: moodEntries, workout: workoutEntries });
+    const value = JSON.stringify({ version: 2, mood: moodEntries, workout: workoutEntries, extra: extraEntries });
     wellbeingSaveQueue.current = wellbeingSaveQueue.current
       .catch(() => {})
       .then(() => AsyncStorage.setItem('revital.wellbeing.v1', value))
       .then(() => setWellbeingSaveError(false))
       .catch(() => { setWellbeingSaveError(true); });
-  }, [moodEntries, workoutEntries, wellbeingStorage]);
+  }, [moodEntries, workoutEntries, extraEntries, wellbeingStorage]);
 
   const closeTaskModal = () => {
     setTaskModalMode('closed');
@@ -1067,22 +1127,11 @@ export default function App() {
             {wellbeingStorage === 'ready' ? (
               <>
                 {wellbeingSaveError && <Text style={styles.wellbeingError}>Couldn’t save your entries. Try updating one again.</Text>}
-                <WellbeingCard key={`mood-${wellbeingSection}`} section={wellbeingSection} kind="mood" entries={moodEntries} today={wellbeingToday} onChange={(date, value) => setMoodEntries(current => ({ ...current, [date]: value }))} />
-                <WellbeingCard key={`workout-${wellbeingSection}`} section={wellbeingSection} kind="workout" entries={workoutEntries} today={wellbeingToday} onChange={(date, value) => setWorkoutEntries(current => ({ ...current, [date]: value }))} />
+                <WellbeingCard key={`mood-${wellbeingSection}`} section={wellbeingSection} kind="mood" entries={moodEntries} today={wellbeingToday} onChange={(date, value) => setMoodEntries(current => updateWellbeingEntry(current, date, value))} />
+                <WellbeingCard key={`workout-${wellbeingSection}`} section={wellbeingSection} kind="workout" entries={workoutEntries} today={wellbeingToday} onChange={(date, value) => setWorkoutEntries(current => updateWellbeingEntry(current, date, value))} />
                 <WellbeingCard key={`water-${wellbeingSection}`} section={wellbeingSection} kind="water" entries={waterEntries} today={wellbeingToday} />
-                {[
-                  { title: 'Sleep', color: '#8175A9' },
-                  { title: 'Medication', color: '#719A91' },
-                  { title: 'Period', color: '#C47782' },
-                  { title: 'Sex', color: '#B47999' },
-                ].map(category => (
-                  <View key={category.title} style={styles.wellbeingCard}>
-                    <View style={styles.wellbeingTitleRow}>
-                      <View style={[styles.wellbeingDot, { backgroundColor: category.color }]} />
-                      <Text style={styles.wellbeingCardTitle}>{category.title}</Text>
-                    </View>
-                    <Text style={styles.wellbeingPrompt}>Tracking coming soon.</Text>
-                  </View>
+                {(['sleep', 'medication', 'period', 'sex'] as const).map(kind => (
+                  <WellbeingCard key={`${kind}-${wellbeingSection}`} section={wellbeingSection} kind={kind} entries={extraEntries[kind]} today={wellbeingToday} onChange={(date, value) => setExtraEntries(current => ({ ...current, [kind]: updateWellbeingEntry(current[kind], date, value) }))} />
                 ))}
               </>
             ) : (
