@@ -1070,6 +1070,20 @@ export default function App() {
                 <WellbeingCard key={`mood-${wellbeingSection}`} section={wellbeingSection} kind="mood" entries={moodEntries} today={wellbeingToday} onChange={(date, value) => setMoodEntries(current => ({ ...current, [date]: value }))} />
                 <WellbeingCard key={`workout-${wellbeingSection}`} section={wellbeingSection} kind="workout" entries={workoutEntries} today={wellbeingToday} onChange={(date, value) => setWorkoutEntries(current => ({ ...current, [date]: value }))} />
                 <WellbeingCard key={`water-${wellbeingSection}`} section={wellbeingSection} kind="water" entries={waterEntries} today={wellbeingToday} />
+                {[
+                  { title: 'Sleep', color: '#8175A9' },
+                  { title: 'Medication', color: '#719A91' },
+                  { title: 'Period', color: '#C47782' },
+                  { title: 'Sex', color: '#B47999' },
+                ].map(category => (
+                  <View key={category.title} style={styles.wellbeingCard}>
+                    <View style={styles.wellbeingTitleRow}>
+                      <View style={[styles.wellbeingDot, { backgroundColor: category.color }]} />
+                      <Text style={styles.wellbeingCardTitle}>{category.title}</Text>
+                    </View>
+                    <Text style={styles.wellbeingPrompt}>Tracking coming soon.</Text>
+                  </View>
+                ))}
               </>
             ) : (
               <Text style={styles.wellbeingError}>{wellbeingStorage === 'loading' ? 'Loading your entries…' : 'Couldn’t load your entries. Restart the app to try again.'}</Text>
