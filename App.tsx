@@ -714,6 +714,13 @@ function WellbeingCard({
     setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
     setEditingDay(true);
   };
+  const selectEntry = (value: number | null) => {
+    onChange?.(selectedKey, value);
+    if (section === 'wellbeing') {
+      setEditingDay(false);
+      setSelectedDay(new Date(today));
+    }
+  };
 
   return (
     <View style={styles.wellbeingCard}>
@@ -740,7 +747,7 @@ function WellbeingCard({
             {moodOptions.map((option, index) => {
               const selected = entry === index;
               return (
-                <Pressable key={option.label} accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{ selected }} onPress={() => onChange?.(selectedKey, selected ? null : index)} style={styles.moodChoice}>
+                <Pressable key={option.label} accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{ selected }} onPress={() => selectEntry(selected ? null : index)} style={styles.moodChoice}>
                   <View style={[styles.moodFace, { borderColor: option.color, backgroundColor: selected ? option.color : 'transparent' }]}>
                     <Svg width={28} height={28} viewBox="0 0 24 24" fill="none" style={styles.moodFaceDrawing}>
                       <Path d={option.eyes} stroke={selected ? '#FFFFFF' : option.color} strokeWidth="1.6" strokeLinecap="round" />
@@ -762,7 +769,7 @@ function WellbeingCard({
           <Text style={styles.wellbeingPrompt}>{selectedKey === todayKey ? 'Did you work out today?' : 'Did you work out?'}</Text>
           <View style={styles.workoutChoices}>
             {([{ label: 'Yes', value: 1 }, { label: 'No', value: 2 }, { label: 'Rest day', value: 0 }] as const).map(option => (
-              <Pressable key={option.label} accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{ selected: entry === option.value }} onPress={() => onChange?.(selectedKey, entry === option.value ? null : option.value)} style={styles.workoutChoice}>
+              <Pressable key={option.label} accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{ selected: entry === option.value }} onPress={() => selectEntry(entry === option.value ? null : option.value)} style={styles.workoutChoice}>
                 <View style={[styles.workoutIcon, entry === option.value && styles.workoutChoiceSelected]}>
                   <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
                     <Path
@@ -786,7 +793,7 @@ function WellbeingCard({
       {(kind === 'sleep' || kind === 'screenTime') && canEdit && (
         <>
           <Text style={styles.wellbeingPrompt}>{kind === 'sleep' ? 'How many hours did you sleep?' : extraCategories.screenTime.prompt}</Text>
-          <DurationSlider key={selectedKey} kind={kind} value={entry} onChange={value => onChange?.(selectedKey, value)} />
+          <DurationSlider key={selectedKey} kind={kind} value={entry} onChange={selectEntry} />
         </>
       )}
       {extra && kind !== 'sleep' && kind !== 'screenTime' && canEdit && (
@@ -796,7 +803,7 @@ function WellbeingCard({
             {extra.options.map((option, index) => {
               const selected = entry === index;
               return (
-                <Pressable key={option.label} accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{ selected }} onPress={() => onChange?.(selectedKey, selected ? null : index)} style={styles.workoutChoice}>
+                <Pressable key={option.label} accessibilityRole="radio" accessibilityLabel={option.label} accessibilityState={{ selected }} onPress={() => selectEntry(selected ? null : index)} style={styles.workoutChoice}>
                   <View style={[styles.workoutIcon, { borderColor: extra.color }, selected && { backgroundColor: extra.color }]}>
                     <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
                       <Path d={option.icon} stroke={selected ? '#FFFFFF' : extra.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
@@ -831,7 +838,12 @@ function WellbeingCard({
               const selected = editingDay && key === selectedKey;
               return (
                 <Pressable key={key} accessibilityRole="button" accessibilityLabel={key} accessibilityHint={selected ? 'Close entry' : 'Edit entry'} accessibilityState={{ selected, disabled: future || kind === 'water' }} disabled={future || kind === 'water'} onPress={() => goToDay(date)} style={styles.wellbeingCalendarCell}>
-                  <View style={[styles.wellbeingCalendarDay, selected && styles.wellbeingCalendarSelected, recorded && { backgroundColor: color }]}>
+                  <View style={styles.wellbeingCalendarDay}>
+                    {(selected || recorded) && (
+                      <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width={29} height={29} viewBox="0 0 29 29">
+                        <Circle cx="14.5" cy="14.5" r="14.5" fill={recorded ? color : '#F0F0ED'} />
+                      </Svg>
+                    )}
                     <Text style={[styles.wellbeingCalendarText, future && styles.wellbeingFuture, recorded && styles.wellbeingRecordedText, kind === 'sleep' && value !== undefined && value <= 16 && Math.abs(value - 8) >= 4 && styles.sleepLightCalendarText, kind === 'screenTime' && value !== undefined && value < 18 && styles.screenTimeLightCalendarText]}>{index + 1}</Text>
                   </View>
                 </Pressable>
@@ -1466,7 +1478,6 @@ const styles = StyleSheet.create({
   wellbeingWeekday: { width: '14.2857%', textAlign: 'center', color: muted, fontSize: 10, paddingVertical: 5, fontFamily: 'JosefinSans_400Regular' },
   wellbeingCalendarCell: { width: '14.2857%', height: 31, alignItems: 'center', justifyContent: 'center' },
   wellbeingCalendarDay: { width: 29, height: 29, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  wellbeingCalendarSelected: { backgroundColor: '#F0F0ED' },
   wellbeingCalendarText: { color: ink, fontSize: 11, fontFamily: 'JosefinSans_500Medium' },
   wellbeingFuture: { color: '#D3D2CE' },
   wellbeingRecordedText: { color: '#FFFFFF' },
