@@ -37,7 +37,7 @@ const line = '#E9E8E4';
 
 type IconName = 'home' | 'plan' | 'track' | 'progress' | 'settings';
 type TabName = 'home' | 'plan' | 'track' | 'progress';
-type Task = { id: string; title: string; completed: boolean; date: string };
+type Task = { id: string; title: string; completed: boolean; date: string; time?: string };
 
 const minimumTaskDate = new Date(2027, 0, 1);
 const starterTasks: Task[] = [
@@ -490,10 +490,16 @@ export default function App() {
   });
   const [selectedDate, setSelectedDate] = useState(minimumTaskDate);
   const [taskModalMode, setTaskModalMode] = useState<'closed' | 'editor'>('closed');
-  const screenRef = useRef<View>(null);
+  const screenRef = useRef<ComponentRef<typeof View>>(null);
   const [menu, setMenu] = useState<{ id: string; top: number; right: number } | null>(null);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [taskEditorTitle, setTaskEditorTitle] = useState('');
+  const [taskEditorDate, setTaskEditorDate] = useState(minimumTaskDate);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState(minimumTaskDate);
+  const [hasTime, setHasTime] = useState(false);
+  const [hour, setHour] = useState(9);
+  const [minute, setMinute] = useState(0);
   const selectedMenuTask = menu && tasks.find(task => task.id === menu.id);
   const visibleTasks = tasks.filter((task) => task.date === getDateKey(selectedDate));
   const taskCountLabel = `${visibleTasks.length} ${visibleTasks.length === 1 ? 'task' : 'tasks'}`;
@@ -509,12 +515,19 @@ export default function App() {
     setTaskModalMode('closed');
     setEditingTaskId(null);
     setTaskEditorTitle('');
+    setTaskEditorDate(selectedDate);
   };
 
   const openNewTask = () => {
     setMenu(null);
     setEditingTaskId(null);
     setTaskEditorTitle('');
+    setTaskEditorDate(selectedDate);
+    setCalendarMonth(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
+    setCalendarOpen(false);
+    setHasTime(false);
+    setHour(9);
+    setMinute(0);
     setTaskModalMode('editor');
   };
 
@@ -540,6 +553,14 @@ export default function App() {
     if (!selectedMenuTask) return;
     setEditingTaskId(selectedMenuTask.id);
     setTaskEditorTitle(selectedMenuTask.title);
+    setTaskEditorDate(new Date(`${selectedMenuTask.date}T12:00:00`));
+    const date = new Date(`${selectedMenuTask.date}T12:00:00`);
+    setCalendarMonth(new Date(date.getFullYear(), date.getMonth(), 1));
+    setCalendarOpen(false);
+    setHasTime(Boolean(selectedMenuTask.time));
+    const [savedHour, savedMinute] = (selectedMenuTask.time ?? '09:00').split(':').map(Number);
+    setHour(savedHour);
+    setMinute(savedMinute);
     setMenu(null);
     setTaskModalMode('editor');
   };
@@ -547,11 +568,12 @@ export default function App() {
   const saveTask = () => {
     const title = taskEditorTitle.trim();
     if (!title) return;
+    const time = hasTime ? `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` : undefined;
     if (editingTaskId) {
-      setTasks((currentTasks) => currentTasks.map((task) => task.id === editingTaskId ? { ...task, title } : task));
+      setTasks((currentTasks) => currentTasks.map((task) => task.id === editingTaskId ? { ...task, title, date: getDateKey(taskEditorDate), time } : task));
     } else {
       setTasks((currentTasks) => [
-        { id: `${Date.now()}`, title, completed: false, date: getDateKey(selectedDate) },
+        { id: `${Date.now()}`, title, completed: false, date: getDateKey(taskEditorDate), time },
         ...currentTasks,
       ]);
     }
@@ -732,6 +754,45 @@ export default function App() {
                       placeholderTextColor="#A5A49F"
                       style={styles.taskInput}
                     />
+                    <Pressable style={styles.taskDatePicker} onPress={() => setCalendarOpen(open => !open)} accessibilityRole="button">
+                      <Text style={styles.taskDateLabel}>Date</Text>
+                      <Text style={styles.taskDateValue}>{taskEditorDate.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })}  ▾</Text>
+                    </Pressable>
+                    {calendarOpen && (
+                      <View style={styles.calendar}>
+                        <View style={styles.calendarHeader}>
+                          <Pressable accessibilityLabel="Previous year" onPress={() => setCalendarMonth(d => new Date(Math.max(2027, d.getFullYear() - 1), d.getFullYear() <= 2027 ? 0 : d.getMonth(), 1))}><Text style={styles.calendarNav}>«</Text></Pressable>
+                          <Pressable accessibilityLabel="Previous month" onPress={() => setCalendarMonth(d => d.getFullYear() === 2027 && d.getMonth() === 0 ? d : new Date(d.getFullYear(), d.getMonth() - 1, 1))}><Text style={styles.calendarNav}>‹</Text></Pressable>
+                          <Text style={styles.calendarTitle}>{calendarMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</Text>
+                          <Pressable accessibilityLabel="Next month" onPress={() => setCalendarMonth(d => new Date(d.getFullYear(), d.getMonth() + 1, 1))}><Text style={styles.calendarNav}>›</Text></Pressable>
+                          <Pressable accessibilityLabel="Next year" onPress={() => setCalendarMonth(d => new Date(d.getFullYear() + 1, d.getMonth(), 1))}><Text style={styles.calendarNav}>»</Text></Pressable>
+                        </View>
+                        <View style={styles.calendarGrid}>
+                          {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => <Text key={index} style={styles.calendarWeekday}>{day}</Text>)}
+                          {Array.from({ length: calendarMonth.getDay() }, (_, index) => <View key={'blank' + index} style={styles.calendarCell} />)}
+                          {Array.from({ length: new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0).getDate() }, (_, index) => {
+                            const date = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), index + 1);
+                            const selected = getDateKey(date) === getDateKey(taskEditorDate);
+                            return <Pressable key={index} accessibilityRole="button" accessibilityLabel={getDateKey(date)} onPress={() => { setTaskEditorDate(date); setCalendarOpen(false); }} style={styles.calendarCell}><View style={[styles.calendarDay, selected && styles.calendarDaySelected]}><Text style={[styles.calendarDayText, selected && styles.calendarDayTextSelected]}>{index + 1}</Text></View></Pressable>;
+                          })}
+                        </View>
+                      </View>
+                    )}
+                    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: hasTime }} onPress={() => setHasTime(value => !value)} style={styles.timeToggle}>
+                      <View style={[styles.timeCheck, hasTime && styles.calendarDaySelected]}>{hasTime && <Text style={styles.calendarDayTextSelected}>✓</Text>}</View>
+                      <Text style={styles.taskDateLabel}>Add time</Text>
+                    </Pressable>
+                    {hasTime && (
+                      <View style={styles.timePicker}>
+                        {[{ value: hour, set: setHour, max: 24, label: 'Hour' }, { value: minute, set: setMinute, max: 60, label: 'Minute' }].map(part => (
+                          <View key={part.label} style={styles.timeColumn}>
+                            <Pressable accessibilityLabel={'Increase ' + part.label} onPress={() => part.set(value => (value + 1) % part.max)}><Text style={styles.calendarNav}>⌃</Text></Pressable>
+                            <Text style={styles.timeValue}>{String(part.value).padStart(2, '0')}</Text>
+                            <Pressable accessibilityLabel={'Decrease ' + part.label} onPress={() => part.set(value => (value + part.max - 1) % part.max)}><Text style={styles.calendarNav}>⌄</Text></Pressable>
+                          </View>
+                        ))}
+                      </View>
+                    )}
                     <View style={styles.modalActions}>
                       <Pressable onPress={closeTaskModal} style={styles.cancelButton}>
                         <Text style={styles.cancelButtonText}>Cancel</Text>
@@ -880,6 +941,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: 'JosefinSans_400Regular',
   },
+  taskDatePicker: { marginTop: 14, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  taskDateLabel: { color: muted, fontSize: 13, fontFamily: 'JosefinSans_500Medium' },
+  taskDateControls: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  taskDateArrow: { width: 32, height: 36, alignItems: 'center', justifyContent: 'center' },
+  taskDateArrowText: { color: ink, fontSize: 26, lineHeight: 30, fontFamily: 'JosefinSans_400Regular' },
+  taskDateValue: { color: ink, minWidth: 122, textAlign: 'center', fontSize: 13, fontFamily: 'JosefinSans_500Medium' },
+  calendar: { backgroundColor: '#FFFFFF', borderRadius: 14, padding: 10 },
+  calendarHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' },
+  calendarTitle: { color: ink, fontSize: 14, fontFamily: 'JosefinSans_600SemiBold', minWidth: 130, textAlign: 'center' },
+  calendarNav: { color: ink, fontSize: 24, paddingHorizontal: 8 },
+  calendarGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  calendarWeekday: { width: '14.2857%', textAlign: 'center', color: muted, fontSize: 11, paddingVertical: 4 },
+  calendarCell: { width: '14.2857%', height: 30, alignItems: 'center', justifyContent: 'center' },
+  calendarDay: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  calendarDaySelected: { backgroundColor: ink },
+  calendarDayText: { color: ink, fontSize: 12, fontFamily: 'JosefinSans_500Medium' },
+  calendarDayTextSelected: { color: '#FFFFFF' },
+  timeToggle: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
+  timeCheck: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: muted, alignItems: 'center', justifyContent: 'center' },
+  timePicker: { flexDirection: 'row', justifyContent: 'center', gap: 15 },
+  timeColumn: { alignItems: 'center' },
+  timeValue: { color: ink, fontSize: 22, fontFamily: 'JosefinSans_600SemiBold' },
   modalActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10, marginTop: 16 },
   cancelButton: { minHeight: 46, paddingHorizontal: 15, alignItems: 'center', justifyContent: 'center' },
   cancelButtonText: { color: '#777671', fontSize: 13, fontFamily: 'JosefinSans_500Medium' },
