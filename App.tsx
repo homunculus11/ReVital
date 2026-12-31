@@ -682,7 +682,7 @@ function WellbeingCard({
             <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
               <Path d={extra.headerIcon} stroke={accent} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
             </Svg>
-          ) : <View style={[styles.wellbeingDot, { backgroundColor: accent }]} />}
+          ) : <View style={[styles.wellbeingDot, section === 'tracker' && styles.trackerDot, { backgroundColor: accent }]} />}
           <Text style={styles.wellbeingCardTitle}>{title}</Text>
         </View>
         {kind !== 'water' && section === 'wellbeing' && (
@@ -798,7 +798,7 @@ function WellbeingCard({
               const selected = key === selectedKey;
               return (
                 <Pressable key={key} accessibilityRole="button" accessibilityLabel={key} accessibilityState={{ selected, disabled: future || kind === 'water' }} disabled={future || kind === 'water'} onPress={() => goToDay(date)} style={styles.wellbeingCalendarCell}>
-                  <View style={[styles.wellbeingCalendarDay, selected && styles.wellbeingCalendarSelected, recorded && { backgroundColor: color }, selected && recorded && styles.wellbeingRecordedSelected]}>
+                  <View style={[styles.wellbeingCalendarDay, selected && styles.wellbeingCalendarSelected, recorded && { backgroundColor: color }]}>
                     <Text style={[styles.wellbeingCalendarText, future && styles.wellbeingFuture, recorded && styles.wellbeingRecordedText, kind === 'sleep' && value !== undefined && value <= 16 && Math.abs(value - 8) >= 4 && styles.sleepLightCalendarText]}>{index + 1}</Text>
                   </View>
                 </Pressable>
@@ -1402,6 +1402,7 @@ const styles = StyleSheet.create({
   wellbeingCardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   wellbeingTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   wellbeingDot: { width: 9, height: 9, borderRadius: 5 },
+  trackerDot: { width: 6, height: 6, borderRadius: 3 },
   wellbeingCardTitle: { color: ink, fontSize: 16, fontFamily: 'JosefinSans_600SemiBold' },
   wellbeingDayNav: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   wellbeingDate: { color: '#777671', fontSize: 11, fontFamily: 'JosefinSans_500Medium' },
@@ -1437,7 +1438,6 @@ const styles = StyleSheet.create({
   wellbeingCalendarSelected: { backgroundColor: '#F0F0ED' },
   wellbeingCalendarText: { color: ink, fontSize: 11, fontFamily: 'JosefinSans_500Medium' },
   wellbeingFuture: { color: '#D3D2CE' },
-  wellbeingRecordedSelected: { borderWidth: 2, borderColor: ink },
   wellbeingRecordedText: { color: '#FFFFFF' },
   sleepLightCalendarText: { color: '#3F3851' },
   homeSections: { flexDirection: 'row', backgroundColor: '#EFEEEB', borderRadius: 14, padding: 4, marginBottom: 18 },
