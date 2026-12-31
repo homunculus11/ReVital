@@ -592,6 +592,7 @@ function BottomNavigation({
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabName>('home');
+  const [homeSection, setHomeSection] = useState<'daily' | 'deadlines'>('daily');
   const [tasks, setTasks] = useState<Task[]>(starterTasks);
   const taskScrollRef = useAnimatedRef<AnimatedView.ScrollView>();
   const viewport = useAnimatedRef<View>();
@@ -636,6 +637,7 @@ export default function App() {
 
   const openNewTask = () => {
     setMenu(null);
+    setHomeSection('daily');
     setEditingTaskId(null);
     setTaskEditorTitle('');
     setTaskEditorDate(selectedDate);
@@ -760,6 +762,24 @@ export default function App() {
             onScroll={trackScroll}
             onContentSizeChange={(_, height) => { contentHeight.value = height; }}
           >
+            <View style={styles.homeSections} accessibilityRole="tablist">
+              {([
+                { id: 'daily', label: 'Daily Tasks' },
+                { id: 'deadlines', label: 'Deadlines' },
+              ] as const).map(section => (
+                <Pressable
+                  key={section.id}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: homeSection === section.id }}
+                  onPress={() => { setMenu(null); setHomeSection(section.id); }}
+                  style={[styles.homeSection, homeSection === section.id && styles.homeSectionSelected]}
+                >
+                  <Text style={[styles.homeSectionText, homeSection === section.id && styles.homeSectionTextSelected]}>{section.label}</Text>
+                </Pressable>
+              ))}
+            </View>
+            {homeSection === 'daily' ? (
+            <>
             <DateSelector selectedDate={selectedDate} onSelect={selectDate} />
             <View style={styles.sectionHeading}>
               <View>
@@ -803,6 +823,12 @@ export default function App() {
                 )}
               </TaskRows>
             </View>
+            </>
+            ) : (
+              <View style={styles.deadlineEmpty}>
+                <Text style={styles.deadlineEmptyText}>No deadlines yet</Text>
+              </View>
+            )}
           </AnimatedView.ScrollView>
           </View>
         ) : (
@@ -979,6 +1005,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   content: { paddingHorizontal: 25, paddingTop: 12, paddingBottom: 24 },
+  homeSections: { flexDirection: 'row', backgroundColor: '#EFEEEB', borderRadius: 14, padding: 4, marginBottom: 18 },
+  homeSection: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
+  homeSectionSelected: { backgroundColor: '#FFFFFF' },
+  homeSectionText: { color: muted, fontSize: 13, fontFamily: 'JosefinSans_500Medium' },
+  homeSectionTextSelected: { color: ink, fontFamily: 'JosefinSans_600SemiBold' },
+  deadlineEmpty: { backgroundColor: '#FFFFFF', borderRadius: 18, borderWidth: 1, borderColor: '#EEEDE9', paddingVertical: 34, alignItems: 'center' },
+  deadlineEmptyText: { color: muted, fontSize: 13, fontFamily: 'JosefinSans_400Regular' },
   blankPage: { flex: 1, backgroundColor: paper },
   dateSelector: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 8 },
   dateArrow: { width: 32, height: 40, alignItems: 'center', justifyContent: 'center' },
