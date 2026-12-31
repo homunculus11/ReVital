@@ -11,6 +11,7 @@ import {
 } from '@expo-google-fonts/josefin-sans';
 import {
   Animated,
+  BackHandler,
   Easing,
   KeyboardAvoidingView,
   Modal,
@@ -44,6 +45,7 @@ type Task = { id: string; title: string; completed: boolean; date: string; time?
 type WellbeingEntry = Record<string, number>;
 type ExtraKind = 'sleep' | 'medication' | 'period' | 'sex' | 'screenTime';
 type CategoryKind = 'mood' | 'workout' | 'water' | ExtraKind;
+const defaultCategories: CategoryKind[] = ['mood', 'workout', 'water', 'sleep', 'medication', 'period', 'sex', 'screenTime'];
 
 const medicationIcon = 'M7.3 16.7a4 4 0 0 1 0-5.7l3.7-3.7a4 4 0 0 1 5.7 5.7L13 16.7a4 4 0 0 1-5.7 0ZM9.2 9.2l5.6 5.6';
 const periodIcon = 'M12 3.5c-2 3-6.4 7.1-6.4 10.9a6.4 6.4 0 0 0 12.8 0C18.4 10.6 14 6.5 12 3.5Z';
@@ -102,6 +104,13 @@ const extraCategories: Record<ExtraKind, { title: string; color: string; prompt:
   ] },
   screenTime: { title: 'Screen time', color: '#E0524D', prompt: 'How much time did you spend on screens?', options: [] },
 };
+
+function categoryDetails(kind: CategoryKind) {
+  if (kind === 'mood') return { title: 'Mood', color: '#5987AC' };
+  if (kind === 'workout') return { title: 'Workout', color: '#D78345' };
+  if (kind === 'water') return { title: 'Water', color: '#5796CD' };
+  return extraCategories[kind];
+}
 
 function updateWellbeingEntry(entries: WellbeingEntry, date: string, value: number | null): WellbeingEntry {
   const next = { ...entries };
@@ -925,6 +934,7 @@ function BottomNavigation({
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabName>('home');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [homeSection, setHomeSection] = useState<'daily' | 'deadlines'>('daily');
   const [wellbeingSection, setWellbeingSection] = useState<'wellbeing' | 'tracker'>('wellbeing');
   const [tasks, setTasks] = useState<Task[]>(starterTasks);
@@ -932,6 +942,7 @@ export default function App() {
   const [workoutEntries, setWorkoutEntries] = useState<WellbeingEntry>({});
   const [extraEntries, setExtraEntries] = useState<Record<ExtraKind, WellbeingEntry>>({ sleep: {}, medication: {}, period: {}, sex: {}, screenTime: {} });
   const [waterEntries] = useState<WellbeingEntry>({});
+  const [enabledCategories, setEnabledCategories] = useState<CategoryKind[]>(defaultCategories);
   const [wellbeingStorage, setWellbeingStorage] = useState<'loading' | 'ready' | 'error'>('loading');
   const [wellbeingSaveError, setWellbeingSaveError] = useState(false);
   const wellbeingSaveQueue = useRef<Promise<void>>(Promise.resolve());
@@ -983,7 +994,7 @@ export default function App() {
     AsyncStorage.getItem('revital.wellbeing.v1').then(raw => {
       if (!active) return;
       if (raw) {
-        const saved = JSON.parse(raw) as { version?: number; mood?: WellbeingEntry; workout?: WellbeingEntry; extra?: Partial<Record<ExtraKind, WellbeingEntry>> };
+        const saved = JSON.parse(raw) as { version?: number; mood?: WellbeingEntry; workout?: WellbeingEntry; extra?: Partial<Record<ExtraKind, WellbeingEntry>>; categories?: unknown };
         const oldMoodScale = [0, 1, 3, 5, 6];
         const mood = saved.mood ?? {};
         setMoodEntries((saved.version ?? 0) >= 2 ? mood : Object.fromEntries(
@@ -999,6 +1010,10 @@ export default function App() {
           sex: saved.extra?.sex ?? {},
           screenTime: saved.extra?.screenTime ?? {},
         });
+        if (Array.isArray(saved.categories)) {
+          const categories = saved.categories.filter((kind): kind is CategoryKind => defaultCategories.includes(kind));
+          setEnabledCategories([...new Set(categories)]);
+        }
       }
       setWellbeingStorage('ready');
     }).catch(() => {
@@ -1009,13 +1024,22 @@ export default function App() {
 
   useEffect(() => {
     if (wellbeingStorage !== 'ready') return;
-    const value = JSON.stringify({ version: 3, mood: moodEntries, workout: workoutEntries, extra: extraEntries });
+    const value = JSON.stringify({ version: 3, mood: moodEntries, workout: workoutEntries, extra: extraEntries, categories: enabledCategories });
     wellbeingSaveQueue.current = wellbeingSaveQueue.current
       .catch(() => {})
       .then(() => AsyncStorage.setItem('revital.wellbeing.v1', value))
       .then(() => setWellbeingSaveError(false))
       .catch(() => { setWellbeingSaveError(true); });
-  }, [moodEntries, workoutEntries, extraEntries, wellbeingStorage]);
+  }, [moodEntries, workoutEntries, extraEntries, enabledCategories, wellbeingStorage]);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSettingsOpen(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [settingsOpen]);
 
   const closeTaskModal = () => {
     setTaskModalMode('closed');
@@ -1135,14 +1159,63 @@ export default function App() {
       <View ref={screenRef} collapsable={false} style={styles.screen} onTouchStart={menu ? () => setMenu(null) : undefined}>
         <View style={styles.topBar}>
           <View style={styles.brandLockup}>
-            <Text style={styles.brandName}>ReVital</Text>
+            {settingsOpen && (
+              <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => setSettingsOpen(false)} style={styles.settingsBack}>
+                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+                  <Path d="m14.5 5-7 7 7 7" stroke={ink} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </Svg>
+              </Pressable>
+            )}
+            <Text style={styles.brandName}>{settingsOpen ? 'Settings' : 'ReVital'}</Text>
           </View>
-          <View style={styles.settingsButton}>
-            <AppIcon name="settings" size={21} />
-          </View>
+          {!settingsOpen && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => { setMenu(null); setSettingsOpen(true); }} style={styles.settingsButton}>
+              <AppIcon name="settings" size={21} />
+            </Pressable>
+          )}
         </View>
 
-        {activeTab === 'home' ? (
+        {settingsOpen ? (
+          <ScrollView contentContainerStyle={styles.settingsContent} showsVerticalScrollIndicator={false}>
+            <Text style={styles.settingsHeading}>Wellbeing categories</Text>
+            <Text style={styles.settingsDescription}>Select the categories you want to see. They appear in the order you select them.</Text>
+            {wellbeingStorage === 'ready' ? (
+              <>
+                {wellbeingSaveError && <Text style={styles.wellbeingError}>Couldn’t save your changes. Try updating a category again.</Text>}
+                <View style={styles.settingsList}>
+                  {defaultCategories.map((kind, index) => {
+                    const details = categoryDetails(kind);
+                    const position = enabledCategories.indexOf(kind);
+                    const checked = position !== -1;
+                    return (
+                      <Pressable
+                        key={kind}
+                        accessibilityRole="checkbox"
+                        accessibilityLabel={details.title}
+                        accessibilityHint={checked ? `Position ${position + 1}. Double tap to hide.` : 'Double tap to add to the end.'}
+                        accessibilityState={{ checked }}
+                        onPress={() => setEnabledCategories(current => current.includes(kind) ? current.filter(item => item !== kind) : [...current, kind])}
+                        style={[styles.settingsRow, index === defaultCategories.length - 1 && styles.settingsRowLast]}
+                      >
+                        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+                          <Path d={categoryIcons[kind]} stroke={details.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                        </Svg>
+                        <Text style={styles.settingsCategory}>{details.title}</Text>
+                        {checked && <Text style={styles.settingsOrder}>{position + 1}</Text>}
+                        <Svg width={22} height={22} viewBox="0 0 22 22" fill="none">
+                          <Circle cx="11" cy="11" r="9" fill={checked ? ink : 'transparent'} stroke={checked ? ink : '#BDBCB7'} strokeWidth="1.4" />
+                          {checked && <Path d="m6.8 11.2 2.8 2.7 5.7-5.9" stroke="#FFFFFF" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />}
+                        </Svg>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            ) : (
+              <Text style={styles.wellbeingError}>{wellbeingStorage === 'loading' ? 'Loading your settings…' : 'Couldn’t load your settings. Restart the app to try again.'}</Text>
+            )}
+          </ScrollView>
+        ) : activeTab === 'home' ? (
           <View ref={viewport} collapsable={false} style={{ flex: 1 }} onLayout={event => { viewportHeight.value = event.nativeEvent.layout.height; }}>
           <AnimatedView.ScrollView
             ref={taskScrollRef}
@@ -1260,12 +1333,16 @@ export default function App() {
             {wellbeingStorage === 'ready' ? (
               <>
                 {wellbeingSaveError && <Text style={styles.wellbeingError}>Couldn’t save your entries. Try updating one again.</Text>}
-                <WellbeingCard key={`mood-${wellbeingSection}`} section={wellbeingSection} kind="mood" entries={moodEntries} today={wellbeingToday} onChange={(date, value) => setMoodEntries(current => updateWellbeingEntry(current, date, value))} />
-                <WellbeingCard key={`workout-${wellbeingSection}`} section={wellbeingSection} kind="workout" entries={workoutEntries} today={wellbeingToday} onChange={(date, value) => setWorkoutEntries(current => updateWellbeingEntry(current, date, value))} />
-                <WellbeingCard key={`water-${wellbeingSection}`} section={wellbeingSection} kind="water" entries={waterEntries} today={wellbeingToday} />
-                {(['sleep', 'medication', 'period', 'sex', 'screenTime'] as const).map(kind => (
-                  <WellbeingCard key={`${kind}-${wellbeingSection}`} section={wellbeingSection} kind={kind} entries={extraEntries[kind]} today={wellbeingToday} onChange={(date, value) => setExtraEntries(current => ({ ...current, [kind]: updateWellbeingEntry(current[kind], date, value) }))} />
-                ))}
+                {enabledCategories.length === 0 && <Text style={styles.settingsDescription}>Select categories in Settings to see them here.</Text>}
+                {enabledCategories.map(kind => {
+                  const entries = kind === 'mood' ? moodEntries : kind === 'workout' ? workoutEntries : kind === 'water' ? waterEntries : extraEntries[kind];
+                  const onChange = kind === 'water' ? undefined : (date: string, value: number | null) => {
+                    if (kind === 'mood') setMoodEntries(current => updateWellbeingEntry(current, date, value));
+                    else if (kind === 'workout') setWorkoutEntries(current => updateWellbeingEntry(current, date, value));
+                    else setExtraEntries(current => ({ ...current, [kind]: updateWellbeingEntry(current[kind], date, value) }));
+                  };
+                  return <WellbeingCard key={`${kind}-${wellbeingSection}`} section={wellbeingSection} kind={kind} entries={entries} today={wellbeingToday} onChange={onChange} />;
+                })}
               </>
             ) : (
               <Text style={styles.wellbeingError}>{wellbeingStorage === 'loading' ? 'Loading your entries…' : 'Couldn’t load your entries. Restart the app to try again.'}</Text>
@@ -1274,11 +1351,11 @@ export default function App() {
         ) : (
           <View style={styles.blankPage} />
         )}
-        <BottomNavigation
+        {!settingsOpen && <BottomNavigation
           activeTab={activeTab}
           onSelect={tab => { setMenu(null); setActiveTab(tab); }}
           onAddTask={openNewTask}
-        />
+        />}
         {menu && selectedMenuTask && (
           <View
             style={[styles.taskPopover, { top: menu.top, right: menu.right }]}
@@ -1444,6 +1521,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  settingsBack: { width: 32, height: 40, justifyContent: 'center', marginLeft: -4 },
+  settingsContent: { paddingHorizontal: 25, paddingTop: 28, paddingBottom: 36 },
+  settingsHeading: { color: ink, fontSize: 20, fontFamily: 'JosefinSans_600SemiBold' },
+  settingsDescription: { color: '#777671', fontSize: 13, lineHeight: 19, fontFamily: 'JosefinSans_400Regular', marginTop: 10, marginBottom: 20 },
+  settingsList: { backgroundColor: '#FFFFFF', borderRadius: 18, borderWidth: 1, borderColor: '#EEEDE9', paddingHorizontal: 16 },
+  settingsRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: '#F0EFEC' },
+  settingsRowLast: { borderBottomWidth: 0 },
+  settingsCategory: { flex: 1, color: ink, fontSize: 14, fontFamily: 'JosefinSans_500Medium' },
+  settingsOrder: { color: muted, fontSize: 11, fontFamily: 'JosefinSans_400Regular', minWidth: 14, textAlign: 'center' },
   content: { paddingHorizontal: 25, paddingTop: 12, paddingBottom: 24 },
   wellbeingContent: { paddingHorizontal: 25, paddingTop: 26, paddingBottom: 36 },
   wellbeingHeading: { color: ink, fontSize: 24, fontFamily: 'JosefinSans_600SemiBold', letterSpacing: -0.5, marginBottom: 20 },
