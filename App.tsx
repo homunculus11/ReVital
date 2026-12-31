@@ -30,7 +30,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import AnimatedView, { measure, runOnJS, scrollTo, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useDerivedValue, useFrameCallback, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { AnimatedRef, SharedValue } from 'react-native-reanimated';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 const ink = '#171717';
 const muted = '#8B8A87';
@@ -83,9 +83,9 @@ function AppIcon({
       )}
       {name === 'plan' && (
         <>
-          <Rect x="4.2" y="5.5" width="15.6" height="14.8" rx="2.8" stroke={color} strokeWidth={strokeWidth} />
-          <Path d="M8 3.8v3.5M16 3.8v3.5M4.5 9.6h15" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
-          <Circle cx="12" cy="14.2" r="1.15" fill={color} />
+          <Circle cx="12" cy="12" r="8.5" stroke={color} strokeWidth={strokeWidth} />
+          <Path d="M8.6 9.2v1.5M15.4 9.2v1.5" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+          <Path d="M8.6 14.2a4 4 0 0 0 6.8 0" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
         </>
       )}
       {name === 'track' && (
@@ -538,7 +538,7 @@ function BottomNavigation({
 }) {
   const items: { name: TabName; label: string }[] = [
     { name: 'home', label: 'Home' },
-    { name: 'plan', label: 'Plan' },
+    { name: 'plan', label: 'Mood' },
     { name: 'track', label: 'Track' },
     { name: 'progress', label: 'Progress' },
   ];
