@@ -1,5 +1,6 @@
+import 'react-native-gesture-handler';
 import { useFonts } from 'expo-font';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   JosefinSans_300Light,
   JosefinSans_400Regular,
@@ -17,7 +18,6 @@ import {
   type NativeSyntheticEvent,
   Platform,
   Pressable,
-  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
@@ -25,6 +25,9 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import AnimatedView, { measure, runOnJS, scrollTo, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useDerivedValue, useFrameCallback, useSharedValue, withTiming } from 'react-native-reanimated';
+import type { AnimatedRef, SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 const ink = '#171717';
@@ -155,7 +158,7 @@ function AddTaskButton({ onPress }: { onPress: () => void }) {
   );
 }
 
-function TaskMenu({ onPress, buttonRef }: { onPress: () => void; buttonRef?: (instance: View | null) => void }) {
+function TaskMenu({ onPress, buttonRef }: { onPress: () => void; buttonRef?: (instance: ComponentRef<typeof Pressable> | null) => void }) {
   return (
     <Pressable ref={buttonRef} accessibilityRole="button" accessibilityLabel="Task options" onPress={onPress} style={styles.taskMore}>
       <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
@@ -164,6 +167,150 @@ function TaskMenu({ onPress, buttonRef }: { onPress: () => void; buttonRef?: (in
         <Circle cx="10" cy="15.5" r="1.15" fill="#888782" />
       </Svg>
     </Pressable>
+  );
+}
+
+type Drag = { id: string; startY: number; y: number; startScroll: number };
+type RowHeights = Record<string, number>;
+
+function previewOrder(order: string[], heights: RowHeights, drag: Drag | null, scroll: number) {
+  'worklet';
+  if (!drag) return order;
+  const from = order.indexOf(drag.id);
+  const delta = drag.y - drag.startY + scroll - drag.startScroll;
+  const step = delta > 0 ? 1 : -1;
+  let remaining = Math.abs(delta);
+  let to = from;
+  while (to + step >= 0 && to + step < order.length) {
+    const height = heights[order[to + step]];
+    if (!height || remaining < height / 2) break;
+    remaining -= height;
+    to += step;
+  }
+  if (from === to) return order;
+  const next = order.slice();
+  next.splice(from, 1);
+  next.splice(to, 0, drag.id);
+  return next;
+}
+
+function useTaskDrag(ids: string[], scroll: SharedValue<number>) {
+  const order = useSharedValue(ids);
+  const heights = useSharedValue<RowHeights>({});
+  const drag = useSharedValue<Drag | null>(null);
+  const preview = useDerivedValue(() => previewOrder(order.value, heights.value, drag.value, scroll.value));
+  const positions = useDerivedValue(() => {
+    const tops: Record<string, number> = {};
+    let top = 0;
+    for (const id of preview.value) {
+      tops[id] = top;
+      top += heights.value[id] ?? 59;
+    }
+    return tops;
+  });
+  return { order, heights, drag, scroll, positions };
+}
+
+type DragState = ReturnType<typeof useTaskDrag>;
+
+function TaskRows({ tasks, scroll, children, scrollRef, viewport, maxScroll }: {
+  tasks: Task[];
+  scrollRef: AnimatedRef<AnimatedView.ScrollView>;
+  viewport: AnimatedRef<View>;
+  maxScroll: SharedValue<number>;
+  scroll: SharedValue<number>;
+  children: (task: Task, state: DragState) => ReactNode;
+}) {
+  // Keep native rows mounted in a stable order. Only their visual positions change on drop.
+  const [ids] = useState(() => tasks.map(task => task.id));
+  const state = useTaskDrag(ids, scroll);
+  const { drag } = state;
+  useFrameCallback(frame => {
+    const current = drag.value;
+    if (!current) return;
+    const bounds = measure(viewport);
+    if (!bounds) return;
+    const y = current.y - bounds.pageY;
+    const speed = Math.max(-1, Math.min(1, (y - Math.max(52, Math.min(bounds.height - 52, y))) / 52));
+    if (!speed) return;
+    const next = Math.min(maxScroll.value, Math.max(0, scroll.value + speed * Math.min(32, frame.timeSincePreviousFrame ?? 16) * 0.45));
+    if (next !== scroll.value) scrollTo(scrollRef, 0, next, false);
+  });
+  const byId = new Map(tasks.map(task => [task.id, task]));
+  return <View>{ids.map(id => children(byId.get(id)!, state))}</View>;
+}
+
+function DraggableTaskRow({ taskId, state, card, viewport, onDragStart, onFinish, menuOpen, children }: {
+  taskId: string;
+  state: DragState;
+  card: AnimatedRef<View>;
+  viewport: AnimatedRef<View>;
+  onDragStart: () => void;
+  onFinish: (ids: string[] | null) => void;
+  menuOpen: boolean;
+  children: (gesture: ReturnType<typeof Gesture.Pan>) => ReactNode;
+}) {
+  const { order, heights, drag, scroll, positions } = state;
+  const baseY = useSharedValue(-1);
+  const origin = useSharedValue(0);
+  const gesture = useMemo(() => Gesture.Pan()
+    .activateAfterLongPress(330)
+    .maxPointers(1)
+    .onStart(event => {
+      if (drag.value) return;
+      origin.value = positions.value[taskId];
+      drag.value = { id: taskId, startY: event.absoluteY, y: event.absoluteY, startScroll: scroll.value };
+      runOnJS(onDragStart)();
+    })
+    .onUpdate(event => {
+      const current = drag.value;
+      if (current?.id === taskId) drag.value = { ...current, y: event.absoluteY };
+    })
+    .onFinalize((event, success) => {
+      const current = drag.value;
+      if (current?.id !== taskId) return;
+      const box = measure(card);
+      const window = measure(viewport);
+      const x = event.absoluteX;
+      const y = event.absoluteY;
+      const valid = success && box && window && x >= box.pageX && x <= box.pageX + box.width
+        && y >= Math.max(box.pageY, window.pageY)
+        && y <= Math.min(box.pageY + box.height, window.pageY + window.height);
+      if (valid) {
+        order.value = previewOrder(order.value, heights.value, { ...current, y }, scroll.value);
+      }
+      drag.value = null;
+      runOnJS(onFinish)(valid ? order.value : null);
+    }), [card, viewport, drag, heights, onDragStart, onFinish, order, origin, positions, scroll, taskId]);
+
+  const animatedStyle = useAnimatedStyle(() => {
+    const current = drag.value;
+    const held = current?.id === taskId;
+    const destination = baseY.value < 0 ? 0 : positions.value[taskId] - baseY.value;
+    const translateY = held
+      ? origin.value - baseY.value + current.y - current.startY + scroll.value - current.startScroll
+      : current ? withTiming(destination, { duration: 115 }) : destination;
+    return {
+      transform: [{ translateY }, { scale: held ? 1.015 : 1 }],
+      zIndex: held ? 30 : menuOpen ? 20 : 0,
+      elevation: held ? 6 : 0,
+      backgroundColor: held ? '#FFFFFF' : 'transparent',
+      shadowOpacity: held ? 0.12 : 0,
+    };
+  });
+
+  return (
+    <AnimatedView.View collapsable={false} style={[styles.taskEntry, animatedStyle]}
+      onLayout={({ nativeEvent: { layout } }) => {
+        baseY.value = layout.y;
+        heights.modify(values => {
+          'worklet';
+          values[taskId] = layout.height;
+          return values;
+        });
+      }}>
+      {children(gesture)}
+    </AnimatedView.View>
   );
 }
 
@@ -331,14 +478,24 @@ function BottomNavigation({
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabName>('home');
   const [tasks, setTasks] = useState<Task[]>(starterTasks);
+  const taskScrollRef = useAnimatedRef<AnimatedView.ScrollView>();
+  const viewport = useAnimatedRef<View>();
+  const taskListRef = useAnimatedRef<View>();
+  const scrollPosition = useSharedValue(0);
+  const contentHeight = useSharedValue(0);
+  const viewportHeight = useSharedValue(0);
+  const maxScroll = useDerivedValue(() => Math.max(0, contentHeight.value - viewportHeight.value));
+  const trackScroll = useAnimatedScrollHandler(event => {
+    scrollPosition.value = event.contentOffset.y;
+  });
   const [selectedDate, setSelectedDate] = useState(minimumTaskDate);
   const [taskModalMode, setTaskModalMode] = useState<'closed' | 'editor'>('closed');
   const [taskModalTaskId, setTaskModalTaskId] = useState<string | null>(null);
   const [openTaskMenuId, setOpenTaskMenuId] = useState<string | null>(null);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [taskEditorTitle, setTaskEditorTitle] = useState('');
-  const taskMenuButtonRef = useRef<View | null>(null);
-  const taskPopoverRef = useRef<View | null>(null);
+  const taskMenuButtonRef = useRef<ComponentRef<typeof Pressable> | null>(null);
+  const taskPopoverRef = useRef<ComponentRef<typeof View> | null>(null);
   const [taskMenuBounds, setTaskMenuBounds] = useState<{
     button: { x: number; y: number; width: number; height: number };
     popover: { x: number; y: number; width: number; height: number };
@@ -372,10 +529,6 @@ export default function App() {
     });
     return () => cancelAnimationFrame(frame);
   }, [openTaskMenuId]);
-
-  if (!fontsLoaded) {
-    return <View style={styles.loadingScreen} />;
-  }
 
   const closeTaskModal = () => {
     setTaskModalMode('closed');
@@ -444,9 +597,30 @@ export default function App() {
     ));
   };
 
+  const beginTaskDrag = useCallback(() => {
+    setOpenTaskMenuId(null);
+    setTaskModalTaskId(null);
+  }, []);
+
+  const finishTaskDrop = useCallback((ids: string[] | null) => {
+    if (!ids) return;
+    setTasks(current => {
+      const byId = new Map(current.map(task => [task.id, task]));
+      if (ids.some(id => !byId.has(id))) return current;
+      const moved = new Set(ids);
+      let index = 0;
+      return current.map(task => moved.has(task.id) ? byId.get(ids[index++])! : task);
+    });
+  }, []);
+
+  if (!fontsLoaded) {
+    return <View style={styles.loadingScreen} />;
+  }
+
   return (
+    <GestureHandlerRootView style={styles.gestureRoot}>
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="dark-content" backgroundColor={paper} />
+      <StatusBar barStyle="dark-content" />
       <View style={styles.screen} onTouchStartCapture={dismissTaskMenuOutside}>
         <View style={styles.topBar}>
           <View style={styles.brandLockup}>
@@ -458,7 +632,16 @@ export default function App() {
         </View>
 
         {activeTab === 'home' ? (
-          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <View ref={viewport} collapsable={false} style={{ flex: 1 }} onLayout={event => { viewportHeight.value = event.nativeEvent.layout.height; }}>
+          <AnimatedView.ScrollView
+            ref={taskScrollRef}
+            contentContainerStyle={styles.content}
+            showsVerticalScrollIndicator={false}
+            removeClippedSubviews={false}
+            scrollEventThrottle={16}
+            onScroll={trackScroll}
+            onContentSizeChange={(_, height) => { contentHeight.value = height; }}
+          >
             <DateSelector selectedDate={selectedDate} onSelect={setSelectedDate} />
             <View style={styles.sectionHeading}>
               <View>
@@ -466,50 +649,69 @@ export default function App() {
               </View>
             </View>
 
-            <View style={styles.taskList}>
+            <View collapsable={false} ref={taskListRef} style={styles.taskList}>
               <View style={styles.taskListHeader}>
                 <Text style={styles.countText}>{taskCountLabel}</Text>
               </View>
-              {visibleTasks.map((task, index) => (
-                <View key={task.id}>
-                  <View style={[styles.taskRow, openTaskMenuId === task.id && styles.taskRowOpen]}>
-                    <TaskCheck checked={task.completed} onToggle={() => toggleTaskCompleted(task.id)} />
-                    <View style={styles.taskCopy}>
-                      <Text style={task.completed ? styles.taskTitleDone : styles.taskTitle}>{task.title}</Text>
-                    </View>
-                    <View style={styles.taskActions}>
-                      <TaskMenu
-                        buttonRef={openTaskMenuId === task.id ? (instance) => { taskMenuButtonRef.current = instance; } : undefined}
-                        onPress={() => openTaskMenu(task)}
-                      />
-                      {openTaskMenuId === task.id && (
-                        <View ref={taskPopoverRef} style={styles.taskPopover}>
-                          <Pressable accessibilityRole="button" onPress={editSelectedTask} style={styles.taskPopoverItem}>
-                            <View style={styles.taskPopoverIcon}>
-                              <Svg width={16} height={16} viewBox="0 0 20 20" fill="none">
-                                <Path d="m4 13.9-.7 3 3-.7L16.1 6.4a1.7 1.7 0 0 0-2.4-2.4L4 13.9Z" stroke="#383835" strokeWidth="1.45" strokeLinejoin="round" />
-                                <Path d="m12.7 5 2.4 2.4" stroke="#383835" strokeWidth="1.45" />
-                              </Svg>
+              <TaskRows key={JSON.stringify(visibleTasks.map(task => task.id).sort())}
+                tasks={visibleTasks} scroll={scrollPosition} viewport={viewport} scrollRef={taskScrollRef} maxScroll={maxScroll}>
+                {(task, state) => (
+                <DraggableTaskRow
+                  key={task.id}
+                  taskId={task.id}
+                  state={state}
+                  card={taskListRef}
+                  viewport={viewport}
+                  menuOpen={openTaskMenuId === task.id}
+                  onDragStart={beginTaskDrag}
+                  onFinish={finishTaskDrop}
+                >
+                  {(dragGesture) => (
+                    <>
+                      <View style={[styles.taskRow, openTaskMenuId === task.id && styles.taskRowOpen]}>
+                        <TaskCheck checked={task.completed} onToggle={() => toggleTaskCompleted(task.id)} />
+                        <GestureDetector gesture={dragGesture}>
+                          <View accessible accessibilityLabel={`${task.title}. Long press to reorder`} style={styles.taskCopy}>
+                            <Text style={task.completed ? styles.taskTitleDone : styles.taskTitle}>{task.title}</Text>
+                          </View>
+                        </GestureDetector>
+                        <View style={styles.taskActions}>
+                          <TaskMenu
+                            buttonRef={openTaskMenuId === task.id ? (instance) => { taskMenuButtonRef.current = instance; } : undefined}
+                            onPress={() => openTaskMenu(task)}
+                          />
+                          {openTaskMenuId === task.id && (
+                            <View ref={taskPopoverRef} style={styles.taskPopover}>
+                              <Pressable accessibilityRole="button" onPress={editSelectedTask} style={styles.taskPopoverItem}>
+                                <View style={styles.taskPopoverIcon}>
+                                  <Svg width={16} height={16} viewBox="0 0 20 20" fill="none">
+                                    <Path d="m4 13.9-.7 3 3-.7L16.1 6.4a1.7 1.7 0 0 0-2.4-2.4L4 13.9Z" stroke="#383835" strokeWidth="1.45" strokeLinejoin="round" />
+                                    <Path d="m12.7 5 2.4 2.4" stroke="#383835" strokeWidth="1.45" />
+                                  </Svg>
+                                </View>
+                                <Text style={styles.taskOptionText}>Edit</Text>
+                              </Pressable>
+                              <Pressable accessibilityRole="button" onPress={deleteSelectedTask} style={[styles.taskPopoverItem, styles.taskPopoverLastItem]}>
+                                <View style={[styles.taskPopoverIcon, styles.deletePopoverIcon]}>
+                                  <Svg width={16} height={16} viewBox="0 0 20 20" fill="none">
+                                    <Path d="M4.7 6.2h10.6m-9.4 0 .6 10h7l.6-10M7.5 6.2V4.5h5v1.7m-4 2.4v5.4m3-5.4v5.4" stroke="#A64C49" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
+                                  </Svg>
+                                </View>
+                                <Text style={styles.deleteTaskText}>Delete</Text>
+                              </Pressable>
                             </View>
-                            <Text style={styles.taskOptionText}>Edit</Text>
-                          </Pressable>
-                          <Pressable accessibilityRole="button" onPress={deleteSelectedTask} style={[styles.taskPopoverItem, styles.taskPopoverLastItem]}>
-                            <View style={[styles.taskPopoverIcon, styles.deletePopoverIcon]}>
-                              <Svg width={16} height={16} viewBox="0 0 20 20" fill="none">
-                                <Path d="M4.7 6.2h10.6m-9.4 0 .6 10h7l.6-10M7.5 6.2V4.5h5v1.7m-4 2.4v5.4m3-5.4v5.4" stroke="#A64C49" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
-                              </Svg>
-                            </View>
-                            <Text style={styles.deleteTaskText}>Delete</Text>
-                          </Pressable>
+                          )}
                         </View>
-                      )}
-                    </View>
-                  </View>
-                  {index < visibleTasks.length - 1 && <View style={styles.taskDivider} />}
-                </View>
-              ))}
+                      </View>
+                      <View style={[styles.taskDivider, task === visibleTasks[visibleTasks.length - 1] && { opacity: 0 }]} />
+                    </>
+                  )}
+                </DraggableTaskRow>
+                )}
+              </TaskRows>
             </View>
-          </ScrollView>
+          </AnimatedView.ScrollView>
+          </View>
         ) : (
           <View style={styles.blankPage} />
         )}
@@ -573,11 +775,14 @@ export default function App() {
         </Modal>
       </View>
     </SafeAreaView>
+    </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: paper },
+  gestureRoot: { flex: 1 },
+  taskEntry: { position: 'relative', borderRadius: 12, shadowColor: ink, shadowRadius: 9, shadowOffset: { width: 0, height: 4 } },
   screen: { flex: 1, backgroundColor: paper },
   loadingScreen: { flex: 1, backgroundColor: paper },
   topBar: {
@@ -628,7 +833,7 @@ const styles = StyleSheet.create({
   taskRowOpen: { zIndex: 20, elevation: 20 },
   taskCopy: { flex: 1, marginLeft: 12 },
   taskTitle: { fontSize: 13, color: '#292928', fontFamily: 'JosefinSans_500Medium' },
-  taskTitleDone: { fontSize: 13, color: '#9B9A96', textDecorationLine: 'line-through', fontFamily: 'JosefinSans_400Regular' },
+  taskTitleDone: { fontSize: 13, color: '#9B9A96', textDecorationLine: 'line-through', textDecorationColor: ink, fontFamily: 'JosefinSans_400Regular' },
   taskActions: { width: 24, height: 36, alignItems: 'center', justifyContent: 'center', zIndex: 2 },
   taskMore: { width: 24, height: 32, alignItems: 'center', justifyContent: 'center' },
   taskPopover: {
