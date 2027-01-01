@@ -215,7 +215,7 @@ export function WaterPage({ water, day, picking, close }: {
                     });
                     setCustomCategory(undefined);
                     setEditingIndex(undefined);
-                  }}><Text style={[s.label, s.white]}>Save drink</Text></Pressable>
+                  }}><Text style={[s.deleteDrinkText, s.white]}>Save drink</Text></Pressable>
                   {editingIndex !== undefined && <Pressable accessibilityRole="button" style={s.deleteDrink} onPress={() => {
                     const category = customCategory;
                     const index = editingIndex;
@@ -394,7 +394,7 @@ const s = StyleSheet.create({
   sheet: { maxHeight: '86%', backgroundColor: '#F8F8F6', padding: 20, paddingBottom: 32, borderTopLeftRadius: 26, borderTopRightRadius: 26, gap: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: '2%', rowGap: 9 },
   tile: { width: '32%', paddingVertical: 13, paddingHorizontal: 3, borderRadius: 16, backgroundColor: 'white', alignItems: 'center', gap: 4 },
-  deleteDrink: { alignItems: 'center', padding: 16, marginTop: 8 },
+  deleteDrink: { alignItems: 'center', padding: 16, marginTop: 8, backgroundColor: '#EAEAE8', borderRadius: 15 },
   deleteDrinkText: { fontFamily: bold, fontSize: 15, color: '#AD5757' },
   formLabel: { fontFamily: bold, fontSize: 15, color: '#272727', marginTop: 20, marginBottom: 8 },
   formInput: { fontFamily: medium, fontSize: 17, color: '#171717', backgroundColor: 'white', paddingHorizontal: 15, paddingVertical: 13, borderRadius: 14 },
