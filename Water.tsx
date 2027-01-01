@@ -1,4 +1,5 @@
-import { centeredText, PlusMark } from './Alignment';
+import { ActionIcon } from './ActionIcon';
+import { centeredText, Chevron, PlusMark } from './Alignment';
 import { keys, readRecord, saveRecord } from './userData';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -47,34 +48,34 @@ function DrinkIcon({ drink }: { drink: Drink }) {
   const { shape, color } = drink;
   return (
     <Svg width={36} height={36} viewBox="0 0 36 36" fill="none">
-      {shape === 'water' && <Path d="M18 2Q6 16 6 22a12 12 0 0 0 24 0Q30 16 18 2" fill={color} />}
+      {shape === 'water' && <Path d="M17 3Q18 1.6 19 3C22.4 7.8 30 15.1 30 22a12 12 0 0 1-24 0C6 15.1 13.6 7.8 17 3Z" fill={color} />}
       {shape === 'mug' && <>
-        <Path d="M25 15h3a6 6 0 0 1 0 12h-4M12 9q-3-3 0-6m7 6q-3-3 0-6" stroke={color} strokeWidth={2.5} strokeLinecap="round" />
-        <Path d="M4 12h23v11q0 9-10 9h-3Q4 32 4 23Z" fill={color} />
+        <Path d="M25 15h3a5.5 5.5 0 0 1 0 11h-4M11 9C8 6 13 6 11 3M19 9C16 6 21 6 19 3" stroke={color} strokeWidth={2.5} strokeLinecap="round" />
+        <Path d="M5 12h20q1.5 0 1.5 1.5V22q0 10-10 10h-3q-10 0-10-10v-8.5Q3.5 12 5 12Z" fill={color} />
       </>}
       {shape === 'bottle' && <>
         <Rect x={12} y={2} width={12} height={4} rx={1.5} fill={color} />
-        <Path d="M13 8h10q0 4 5 9v13q0 4-4 4H12q-4 0-4-4V17q5-5 5-9" fill={color} />
+        <Path d="M13 8h10c0 5 5 5 5 11v11q0 4-4 4H12q-4 0-4-4V19c0-6 5-6 5-11Z" fill={color} />
         <Path d="M8 18h20v9H8Z" fill="white" opacity={0.6} />
       </>}
       {shape === 'straw' && <>
-        <Path d="M19 18 24 4h6" stroke={color} strokeWidth={3} strokeLinecap="round" />
-        <Path d="M6 10h24l-4 23H10Z" fill={color} />
+        <Path d="M19 18l4-12q.6-2 3-2h4" stroke={color} strokeWidth={3} strokeLinecap="round" />
+        <Path d="M6 10h24l-3.6 21q-.4 2-2.4 2H12q-2 0-2.4-2Z" fill={color} />
         <Path d="M7 14h22" stroke="white" opacity={0.7} strokeWidth={2} />
       </>}
       {shape === 'can' && <>
         <Rect x={8} y={5} width={20} height={28} rx={5} fill={color} />
         <Path d="M11 3h14" stroke={color} strokeWidth={2} strokeLinecap="round" />
-        <Path d="M8 18q9 4 20-6v6q-10 9-20 6Z" fill="white" opacity={0.6} />
+        <Path d="M8 18C16 21 20 12 28 13v6c-8-1-12 8-20 5Z" fill="white" opacity={0.6} />
       </>}
-      {shape === 'glass' && <><Path d="M7 7h22l-3 23H10Z" fill={color} /><Path d="M8 12h20" stroke="white" strokeWidth={2} opacity={0.7} /></>}
-      {shape === 'cup' && <><Path d="M6 7h24l-4 25H10Z" fill={color} /><Path d="M4 7h28M12 3h12" stroke={color} strokeWidth={2.5} strokeLinecap="round" /></>}
-      {shape === 'carton' && <><Path d="M10 4h13l5 7v21H8V11Z" fill={color} /><Path d="M10 4 8 11h20M13 19h10" stroke="white" strokeWidth={2} opacity={0.7} /></>}
+      {shape === 'glass' && <><Path d="M7 6h22l-2.7 23q-.3 2-2.3 2H12q-2 0-2.3-2Z" fill={color} /><Path d="M8 13q5-2 10 0t10 0" stroke="white" strokeWidth={2} opacity={0.7} /></>}
+      {shape === 'cup' && <><Path d="M6 7h24l-3.6 23q-.4 2-2.4 2H12q-2 0-2.4-2Z" fill={color} /><Path d="M4 7h28M8 6l1-2.5h18L28 6" stroke={color} strokeWidth={2.5} strokeLinecap="round" /></>}
+      {shape === 'carton' && <><Path d="M12 3h12l4 8v20q0 2-2 2H10q-2 0-2-2V11Z" fill={color} /><Path d="M8 11h20M23 4l-2 7v21M11 18h7" stroke="white" strokeWidth={2} opacity={0.7} /></>}
       {shape === 'stem' && <>
-        <Path d="M8 4h20l1 9a11 11 0 0 1-22 0Z" fill={color} />
+        <Path d="M9 4h18l1.4 8a10.55 10.55 0 1 1-20.8 0Z" fill={color} />
         <Path d="M18 22v10m-6 0h12" stroke={color} strokeWidth={2.5} strokeLinecap="round" />
       </>}
-      <Path d={shape === 'stem' ? 'M11 10v4' : 'M13 20v5'} stroke="white" strokeWidth={2.5} opacity={0.65} strokeLinecap="round" />
+      <Path d={shape === 'stem' ? 'M12 10q-1 4 1 6' : shape === 'water' ? 'M11 21q0 5 4 7' : shape === 'mug' ? 'M8 17v5q0 3 2 4' : 'M13 21v4'} stroke="white" strokeWidth={2.5} opacity={0.65} strokeLinecap="round" />
       {(drink.name === 'Sparkling' || drink.name === 'Sparkling Water') && <Circle cx={27} cy={8} r={3} fill={color} />}
     </Svg>
   );
@@ -164,9 +165,7 @@ export function WaterPage({ water, day, picking, close }: {
         <Glass fraction={fraction} />
         <Pressable style={s.progressRow} accessibilityRole="button" accessibilityLabel={`${format(total)} of ${format(data.goal)}. Change daily water goal`} onPress={() => { sound('tap'); editVolume(data.goal, data.unit); setGoalMode(true); }}>
           <Text style={s.total}>{display(total, data.unit)}<Text style={s.goal}> / {format(data.goal)}</Text></Text>
-          <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
-            <Path d="M4 16.5 16.5 4a2.5 2.5 0 0 1 3.5 3.5L7.5 20 3 21Z M14.5 6l3.5 3.5" stroke="#868682" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
-          </Svg>
+          <ActionIcon name="edit" size={12} color="#868682" />
         </Pressable>
         <Animated.View pointerEvents="none" style={{ opacity: celebration, transform: [{ scale: celebration.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }], alignItems: 'center', height: 24 }}>
           <Text style={{ color: '#3B96D1', fontFamily: bold, fontSize: 14 }}>✦  Goal reached  ✦</Text>
@@ -183,7 +182,7 @@ export function WaterPage({ water, day, picking, close }: {
             <Text style={s.label}>+{format(waterMl(log))}</Text>
             <Pressable hitSlop={8} accessibilityLabel={'Remove ' + log.drink.name} onPress={() => { sound('tap'); setData(prev => ({
               ...prev, days: { ...prev.days, [day]: prev.days[day].filter(item => item !== log) },
-            })); }}><Text style={[s.close, { fontSize: 20 }]}>×</Text></Pressable>
+            })); }}><ActionIcon name="close" size={21} color="#65717A" /></Pressable>
           </View>
         ))}
       </ScrollView>
@@ -192,9 +191,9 @@ export function WaterPage({ water, day, picking, close }: {
           <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} />
           <View style={s.sheet}>
             <View style={s.row}>
-              {(drink || customCategory) && <Pressable accessibilityLabel="Back to drinks" onPress={() => { setDrink(undefined); setCustomCategory(undefined); setEditingIndex(undefined); }}><Text style={s.close}>‹</Text></Pressable>}
+              {(drink || customCategory) && <Pressable accessibilityLabel="Back to drinks" onPress={() => { setDrink(undefined); setCustomCategory(undefined); setEditingIndex(undefined); }}><Chevron left color="#65717A" /></Pressable>}
               <Text style={[s.title, { flex: 1 }]}>{customCategory ? (editingIndex === undefined ? 'New drink' : 'Edit drink') : goalMode ? 'Daily water goal' : drink?.name ?? 'Add a drink'}</Text>
-              <Pressable hitSlop={8} accessibilityLabel="Close" onPress={dismiss}><Text style={s.close}>×</Text></Pressable>
+              <Pressable hitSlop={8} accessibilityLabel="Close" onPress={dismiss}><ActionIcon name="close" size={30} color="#777671" /></Pressable>
             </View>
             <ScrollView key={customCategory ?? drink?.name ?? 'list'} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               {customCategory ? (
@@ -394,7 +393,7 @@ const s = StyleSheet.create({
   summary: { textAlign: 'center', fontSize: 14, fontFamily: medium, color: '#51687B', marginTop: 10 },
   heading: { fontSize: 18, fontFamily: bold, marginTop: 25, marginBottom: 10, color: '#171717' },
   log: { padding: 12, backgroundColor: 'white', borderRadius: 16, marginBottom: 8 },
-  close: { fontSize: 26, color: '#65717A', paddingHorizontal: 5 },
+
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#17171755' },
   sheet: { maxHeight: '86%', backgroundColor: '#F8F8F6', padding: 20, paddingBottom: 32, borderTopLeftRadius: 26, borderTopRightRadius: 26, gap: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: '2%', rowGap: 9 },

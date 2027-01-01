@@ -1,5 +1,6 @@
 import 'react-native-gesture-handler';
 import { SoundContext, useAppSounds, useSound } from './useSoundEffect';
+import { ActionIcon, MoreIcon, checkPath } from './ActionIcon';
 import { centeredText, Chevron } from './Alignment';
 import { keys, readRecord, saveRecord, clearRecords, exportRecords } from './userData';
 import { WaterPage, useWater } from './Water';
@@ -55,19 +56,19 @@ type CategoryKind = 'mood' | 'workout' | 'water' | ExtraKind;
 const allCategories: CategoryKind[] = ['mood', 'sleep', 'water', 'workout', 'medication', 'period', 'sex', 'screenTime', 'studying'];
 const defaultCategories: CategoryKind[] = ['mood', 'sleep', 'water', 'workout'];
 
-const medicationIcon = 'M7.3 16.7a4 4 0 0 1 0-5.7l3.7-3.7a4 4 0 0 1 5.7 5.7L13 16.7a4 4 0 0 1-5.7 0ZM9.2 9.2l5.6 5.6';
-const periodIcon = 'M12 3.5c-2 3-6.4 7.1-6.4 10.9a6.4 6.4 0 0 0 12.8 0C18.4 10.6 14 6.5 12 3.5Z';
-const sexIcon = 'M12 19.2 4.9 12.6a4.5 4.5 0 0 1 6.4-6.3l.7.8.7-.8a4.5 4.5 0 0 1 6.4 6.3L12 19.2Z';
+const medicationIcon = 'M5.1 12.5 12.5 5.1a4.53 4.53 0 0 1 6.4 6.4l-7.4 7.4a4.53 4.53 0 0 1-6.4-6.4ZM8.8 8.8l6.4 6.4';
+const periodIcon = 'M11.4 3.9Q12 3 12.6 3.9C15.1 7 18.6 10.3 18.6 14a6.6 6.6 0 0 1-13.2 0c0-3.7 3.5-7 6-10.1Z';
+const sexIcon = 'M12 19.8C10 18.4 3.4 13.9 3.4 9.4A4.85 4.85 0 0 1 12 6.3a4.85 4.85 0 0 1 8.6 3.1c0 4.5-6.6 9-8.6 10.4Z';
 const categoryIcons: Record<CategoryKind, string> = {
-  mood: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM8.8 9.3v1.1M15.2 9.3v1.1M8.6 14.2a4 4 0 0 0 6.8 0',
-  workout: 'M8 12h8M4.5 8.5v7M7 7v10M17 7v10M19.5 8.5v7',
+  mood: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM8.9 9.8v.5M15.1 9.8v.5M8.4 14Q12 18.2 15.6 14',
+  workout: 'M7.6 12h8.8M4 9v6M7 6.6v10.8M17 6.6v10.8M20 9v6M2.5 12H4m16 0h1.5',
   water: periodIcon,
   sleep: 'M14 3.5A8.6 8.6 0 1 0 20.5 15 7.5 7.5 0 0 1 14 3.5Z',
   medication: medicationIcon,
   period: periodIcon,
   sex: sexIcon,
-  studying: 'M3.5 5.5c3-1 5.5-.5 8.5 1.5 3-2 5.5-2.5 8.5-1.5v12c-3-1-5.5-.5-8.5 1.5-3-2-5.5-2.5-8.5-1.5ZM12 7v12',
-  screenTime: 'M8 3.5h8a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2ZM10 6h4M11 17.7h2',
+  studying: 'M3.2 5.3Q7.7 4 12 6.8q4.3-2.8 8.8-1.5v12.2Q16 16.4 12 19.2q-4-2.8-8.8-1.7ZM12 6.8v12.4',
+  screenTime: 'M8.6 3.2h6.8a2.6 2.6 0 0 1 2.6 2.6v12.4a2.6 2.6 0 0 1-2.6 2.6H8.6A2.6 2.6 0 0 1 6 18.2V5.8a2.6 2.6 0 0 1 2.6-2.6ZM10.6 6h2.8M10.5 18h3',
 };
 const sleepShades = ['#E6E1F0', '#D7D0E8', '#C8BEDF', '#B7AAD4', '#A595C9', '#917EBB', '#7D69AD', '#69579C', '#57458B'];
 
@@ -132,11 +133,11 @@ function updateWellbeingEntry(entries: WellbeingEntry, date: string, value: numb
 const moodOptions = [
   { label: 'Very low', color: '#31558B', eyes: 'M7.5 7.2l2.5 1M14 8.2l2.5-1M8.8 9.4v1.2M15.2 9.4v1.2', mouth: 'M8 16.5c1.8-3 6.2-3 8 0' },
   { label: 'Low', color: '#4978A5', eyes: 'M7.6 8l2.4.8M14 8.8l2.4-.8M8.8 10v1M15.2 10v1', mouth: 'M8.3 16c1.8-2.1 5.6-2.1 7.4 0' },
-  { label: 'Down', color: '#7196AD', eyes: 'M8.8 9v1.4M15.2 9v1.4', mouth: 'M8.5 15.7c2-1.3 5-1.3 7 0' },
-  { label: 'Okay', color: '#859A98', eyes: 'M8.8 9v1.4M15.2 9v1.4', mouth: 'M8.5 15h7' },
-  { label: 'Fine', color: '#96AD87', eyes: 'M8.8 9v1.4M15.2 9v1.4', mouth: 'M8.5 14.8c2 1.2 5 1.2 7 0' },
-  { label: 'Good', color: '#77A375', eyes: 'M8.8 9v1.4M15.2 9v1.4', mouth: 'M8 14c2.2 3 5.8 3 8 0' },
-  { label: 'Great', color: '#43825B', eyes: 'M7.5 9.8q1.2-2 2.4 0M14.1 9.8q1.2-2 2.4 0', mouth: 'M7.5 13.5c.9 4.7 8.1 4.7 9 0H7.5Z' },
+  { label: 'Down', color: '#7196AD', eyes: 'M8.7 9.2v1.1M15.3 9.2v1.1', mouth: 'M8.5 15.7c2-1.3 5-1.3 7 0' },
+  { label: 'Okay', color: '#859A98', eyes: 'M8.7 9.2v1.1M15.3 9.2v1.1', mouth: 'M8.5 15h7' },
+  { label: 'Fine', color: '#96AD87', eyes: 'M8.7 9.2v1.1M15.3 9.2v1.1', mouth: 'M8.5 14.8c2 1.2 5 1.2 7 0' },
+  { label: 'Good', color: '#77A375', eyes: 'M8.7 9.2v1.1M15.3 9.2v1.1', mouth: 'M7.8 13.9Q12 18.7 16.2 13.9' },
+  { label: 'Great', color: '#43825B', eyes: 'M7.2 9.9q1.4-2.5 2.8 0M14 9.9q1.4-2.5 2.8 0', mouth: 'M7.5 13.5c.9 4.7 8.1 4.7 9 0H7.5Z' },
 ];
 
 const minimumTaskDate = new Date(2027, 0, 1);
@@ -237,7 +238,7 @@ function TaskCheck({ checked, onToggle }: { checked: boolean; onToggle: () => vo
         />
         {checked && (
           <Path
-            d="m6.8 11.2 2.8 2.7 5.7-5.9"
+            d={checkPath}
             stroke="#FFFFFF"
             strokeWidth="1.7"
             strokeLinecap="round"
@@ -304,7 +305,7 @@ function TimeCheck({ checked, onToggle }: { checked: boolean; onToggle: () => vo
         <Animated.View pointerEvents="none" style={[styles.timeCheckOverlay, { opacity: progress, transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.65, 1] }) }] }]}>
           <Svg width={21} height={21} viewBox="0 0 22 22" fill="none">
             <Circle cx="11" cy="11" r="9" fill={ink} stroke={ink} strokeWidth="1.5" />
-            <Path d="m6.8 11.2 2.8 2.7 5.7-5.9" stroke="#FFFFFF" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+            <Path d={checkPath} stroke="#FFFFFF" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
           </Svg>
         </Animated.View>
       </View>
@@ -389,11 +390,7 @@ function TaskMenu({ onPress }: { onPress: (button: ComponentRef<typeof Pressable
   const button = useRef<ComponentRef<typeof Pressable>>(null);
   return (
     <Pressable ref={button} accessibilityRole="button" accessibilityLabel="Task options" onPress={() => button.current && onPress(button.current)} style={styles.taskMore}>
-      <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
-        <Circle cx="10" cy="4.5" r="1.15" fill="#888782" />
-        <Circle cx="10" cy="10" r="1.15" fill="#888782" />
-        <Circle cx="10" cy="15.5" r="1.15" fill="#888782" />
-      </Svg>
+      <MoreIcon />
     </Pressable>
   );
 }
@@ -831,7 +828,7 @@ function WellbeingCard({
                 <View style={[styles.workoutIcon, entry === option.value && styles.workoutChoiceSelected]}>
                   <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
                     <Path
-                      d={option.value === 1 ? 'M5 12.2l4.5 4.5L19 7' : option.value === 2 ? 'M7 7l10 10M17 7 7 17' : 'M14 3.5A8.6 8.6 0 1 0 20.5 15 7.5 7.5 0 0 1 14 3.5Z'}
+                      d={option.value === 1 ? 'M5.3 12.2l4.4 4.5 9-9.4' : option.value === 2 ? 'M7.3 7.3l9.4 9.4m0-9.4-9.4 9.4' : 'M14 3.5A8.6 8.6 0 1 0 20.5 15 7.5 7.5 0 0 1 14 3.5Z'}
                       stroke={entry === option.value ? '#FFFFFF' : '#D78345'}
                       strokeWidth="1.8"
                       strokeLinecap="round"
@@ -1359,7 +1356,7 @@ function ReVital({ cleared, onClear }: { cleared: boolean; onClear: () => void }
                         <Text style={styles.settingsCategory}>{details.title}</Text>
                         <Svg width={22} height={22} viewBox="0 0 22 22" fill="none">
                           <Circle cx="11" cy="11" r="9" fill={checked ? ink : 'transparent'} stroke={checked ? ink : '#BDBCB7'} strokeWidth="1.4" />
-                          {checked && <Path d="m6.8 11.2 2.8 2.7 5.7-5.9" stroke="#FFFFFF" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />}
+                          {checked && <Path d={checkPath} stroke="#FFFFFF" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />}
                         </Svg>
                       </Pressable>
                     );
@@ -1530,18 +1527,13 @@ function ReVital({ cleared, onClear }: { cleared: boolean; onClear: () => void }
           >
             <Pressable accessibilityRole="button" onPress={editSelectedTask} style={styles.taskPopoverItem}>
               <View style={styles.taskPopoverIcon}>
-                <Svg width={16} height={16} viewBox="0 0 20 20" fill="none">
-                  <Path d="m4 13.9-.7 3 3-.7L16.1 6.4a1.7 1.7 0 0 0-2.4-2.4L4 13.9Z" stroke="#383835" strokeWidth="1.45" strokeLinejoin="round" />
-                  <Path d="m12.7 5 2.4 2.4" stroke="#383835" strokeWidth="1.45" />
-                </Svg>
+                <ActionIcon name="edit" />
               </View>
               <Text style={styles.taskOptionText}>Edit</Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => deleteTask(selectedMenuTask.id)} style={[styles.taskPopoverItem, styles.taskPopoverLastItem]}>
               <View style={[styles.taskPopoverIcon, styles.deletePopoverIcon]}>
-                <Svg width={16} height={16} viewBox="0 0 20 20" fill="none">
-                  <Path d="M4.7 6.2h10.6m-9.4 0 .6 10h7l.6-10M7.5 6.2V4.5h5v1.7m-4 2.4v5.4m3-5.4v5.4" stroke="#A64C49" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
-                </Svg>
+                <ActionIcon name="delete" color="#A64C49" />
               </View>
               <Text style={styles.deleteTaskText}>Delete</Text>
             </Pressable>
@@ -1568,7 +1560,7 @@ function ReVital({ cleared, onClear }: { cleared: boolean; onClear: () => void }
                     onPress={closeTaskModal}
                     style={styles.modalClose}
                   >
-                    <Text style={styles.modalCloseText}>×</Text>
+                    <ActionIcon name="close" size={30} color="#777671" />
                   </Pressable>
                 </View>
                 <>
@@ -1844,7 +1836,7 @@ const styles = StyleSheet.create({
   modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
   modalTitle: { color: ink, fontSize: 21, fontFamily: 'JosefinSans_600SemiBold' },
   modalClose: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
-  modalCloseText: { color: '#777671', fontSize: 27, lineHeight: 30, fontFamily: 'JosefinSans_300Light' },
+
   taskInput: {
     minHeight: 52,
     backgroundColor: '#FFFFFF',

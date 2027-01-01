@@ -2,13 +2,13 @@
   "expo": {
     "name": "ReVital",
     "slug": "revital",
-    "version": "0.6.1",
+    "version": "0.6.2",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "android": {
       "package": "com.revital.productivity",
-      "versionCode": 17
+      "versionCode": 18
     },
     "plugins": [
       ["expo-audio", {
