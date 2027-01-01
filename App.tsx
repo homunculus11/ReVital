@@ -1,5 +1,6 @@
 import 'react-native-gesture-handler';
 import { SoundContext, useAppSounds, useSound } from './useSoundEffect';
+import { centeredText, Chevron } from './Alignment';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WaterPage, useWater } from './Water';
 import { PersonalPage } from './Personal';
@@ -60,7 +61,7 @@ const categoryIcons: Record<CategoryKind, string> = {
   mood: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM8.8 9.3v1.1M15.2 9.3v1.1M8.6 14.2a4 4 0 0 0 6.8 0',
   workout: 'M8 12h8M4.5 8.5v7M7 7v10M17 7v10M19.5 8.5v7',
   water: periodIcon,
-  sleep: 'M16.6 4.5a7.5 7.5 0 1 0 3 12.4A7 7 0 0 1 16.6 4.5Z',
+  sleep: 'M14 3.5A8.6 8.6 0 1 0 20.5 15 7.5 7.5 0 0 1 14 3.5Z',
   medication: medicationIcon,
   period: periodIcon,
   sex: sexIcon,
@@ -204,8 +205,8 @@ function AppIcon({
       )}
       {name === 'settings' && (
         <>
-          <Path d="m9.6 3.3-.5 2a7.1 7.1 0 0 0-1.8 1l-2-.6-1.8 3.1 1.5 1.5a7.5 7.5 0 0 0 0 2l-1.5 1.5 1.8 3.1 2-.6a7.1 7.1 0 0 0 1.8 1l.5 2h4.8l.5-2a7.1 7.1 0 0 0 1.8-1l2 .6 1.8-3.1-1.5-1.5a7.5 7.5 0 0 0 0-2l1.5-1.5-1.8-3.1-2 .6a7.1 7.1 0 0 0-1.8-1l-.5-2H9.6Z" stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
-          <Circle cx="12" cy="11.8" r="3.1" stroke={color} strokeWidth={1.5} />
+          <Path d="m9.6 4-.5 2a7.1 7.1 0 0 0-1.8 1l-2-.6-1.8 3.1 1.5 1.5a7.5 7.5 0 0 0 0 2l-1.5 1.5 1.8 3.1 2-.6a7.1 7.1 0 0 0 1.8 1l.5 2h4.8l.5-2a7.1 7.1 0 0 0 1.8-1l2 .6 1.8-3.1-1.5-1.5a7.5 7.5 0 0 0 0-2l1.5-1.5-1.8-3.1-2 .6a7.1 7.1 0 0 0-1.8-1l-.5-2H9.6Z" stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
+          <Circle cx="12" cy="12" r="3.1" stroke={color} strokeWidth={1.5} />
         </>
       )}
     </Svg>
@@ -826,7 +827,7 @@ function WellbeingCard({
                 <View style={[styles.workoutIcon, entry === option.value && styles.workoutChoiceSelected]}>
                   <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
                     <Path
-                      d={option.value === 1 ? 'M5 12.2l4.5 4.5L19 7' : option.value === 2 ? 'M7 7l10 10M17 7 7 17' : 'M16.6 4.5a7.5 7.5 0 1 0 3 12.4A7 7 0 0 1 16.6 4.5Z'}
+                      d={option.value === 1 ? 'M5 12.2l4.5 4.5L19 7' : option.value === 2 ? 'M7 7l10 10M17 7 7 17' : 'M14 3.5A8.6 8.6 0 1 0 20.5 15 7.5 7.5 0 0 1 14 3.5Z'}
                       stroke={entry === option.value ? '#FFFFFF' : '#D78345'}
                       strokeWidth="1.8"
                       strokeLinecap="round"
@@ -884,9 +885,9 @@ function WellbeingCard({
       {section === 'wellbeing' && (
         <View style={styles.wellbeingHistory}>
           <View style={styles.wellbeingHistoryHeader}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Previous month for ${title}`} disabled={month.getFullYear() === 2027 && month.getMonth() === 0} onPress={() => { sound('tick'); setMonth(date => new Date(date.getFullYear(), date.getMonth() - 1, 1)); }} hitSlop={8}><Text style={[styles.wellbeingArrow, month.getFullYear() === 2027 && month.getMonth() === 0 && styles.calendarNavDisabled]}>‹</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Previous month for ${title}`} disabled={month.getFullYear() === 2027 && month.getMonth() === 0} onPress={() => { sound('tick'); setMonth(date => new Date(date.getFullYear(), date.getMonth() - 1, 1)); }} hitSlop={8}><Chevron left disabled={month.getFullYear() === 2027 && month.getMonth() === 0} color={'#777671'} /></Pressable>
             <Text style={styles.wellbeingMonth}>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Next month for ${title}`} disabled={month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth()} onPress={() => { sound('tick'); setMonth(date => new Date(date.getFullYear(), date.getMonth() + 1, 1)); }} hitSlop={8}><Text style={[styles.wellbeingArrow, month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth() && styles.calendarNavDisabled]}>›</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Next month for ${title}`} disabled={month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth()} onPress={() => { sound('tick'); setMonth(date => new Date(date.getFullYear(), date.getMonth() + 1, 1)); }} hitSlop={8}><Chevron disabled={month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth()} color={'#777671'} /></Pressable>
           </View>
           <View style={styles.calendarGrid}>
             {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => <Text key={index} style={styles.wellbeingWeekday}>{day}</Text>)}
@@ -1539,11 +1540,11 @@ export default function App() {
                     <ExpandableSection open={calendarOpen}>
                       <View style={styles.calendar}>
                         <View style={styles.calendarHeader}>
-                          <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Previous year' : 'Previous month'} disabled={calendarMonth.getFullYear() === 2027 && (monthPickerOpen || calendarMonth.getMonth() === 0)} onPress={() => { sound('tick'); setCalendarMonth(d => monthPickerOpen ? new Date(d.getFullYear() - 1, d.getMonth(), 1) : new Date(d.getFullYear(), d.getMonth() - 1, 1)); }}><Text style={[styles.calendarNav, calendarMonth.getFullYear() === 2027 && (monthPickerOpen || calendarMonth.getMonth() === 0) && styles.calendarNavDisabled]}>‹</Text></Pressable>
+                          <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Previous year' : 'Previous month'} disabled={calendarMonth.getFullYear() === 2027 && (monthPickerOpen || calendarMonth.getMonth() === 0)} onPress={() => { sound('tick'); setCalendarMonth(d => monthPickerOpen ? new Date(d.getFullYear() - 1, d.getMonth(), 1) : new Date(d.getFullYear(), d.getMonth() - 1, 1)); }}><Chevron left disabled={calendarMonth.getFullYear() === 2027 && (monthPickerOpen || calendarMonth.getMonth() === 0)} color={ink} /></Pressable>
                           <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Show days' : 'Choose month and year'} accessibilityState={{ expanded: monthPickerOpen }} onPress={() => { sound('tap'); if (!monthPickerOpen) setTaskEditorDate(null); setMonthPickerOpen(open => !open); }}>
                             <Text style={styles.calendarTitle}>{monthPickerOpen ? calendarMonth.getFullYear() : calendarMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}  ▾</Text>
                           </Pressable>
-                          <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Next year' : 'Next month'} onPress={() => { sound('tick'); setCalendarMonth(d => monthPickerOpen ? new Date(d.getFullYear() + 1, d.getMonth(), 1) : new Date(d.getFullYear(), d.getMonth() + 1, 1)); }}><Text style={styles.calendarNav}>›</Text></Pressable>
+                          <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Next year' : 'Next month'} onPress={() => { sound('tick'); setCalendarMonth(d => monthPickerOpen ? new Date(d.getFullYear() + 1, d.getMonth(), 1) : new Date(d.getFullYear(), d.getMonth() + 1, 1)); }}><Chevron color={ink} /></Pressable>
                         </View>
                         {monthPickerOpen ? (
                           <View style={styles.monthGrid}>
@@ -1594,7 +1595,7 @@ export default function App() {
                             <View style={styles.timePicker}>
                               <View pointerEvents="none" style={styles.timeSelection} />
                               <TimeWheel value={hour} count={24} label="Hour" onChange={setHour} />
-                              <Text style={styles.timeSeparator}>:</Text>
+                              <Svg width={8} height={20}><Circle cx={4} cy={6} r={1.4} fill={ink} /><Circle cx={4} cy={14} r={1.4} fill={ink} /></Svg>
                               <TimeWheel value={minute} count={60} label="Minute" onChange={setMinute} />
                             </View>
                           </ExpandableSection>
@@ -1639,7 +1640,7 @@ const styles = StyleSheet.create({
     borderBottomColor: line,
   },
   brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  brandName: { color: ink, fontSize: 21, fontFamily: 'JosefinSans_600SemiBold', letterSpacing: -0.5, paddingTop: 3 },
+  brandName: { color: ink, ...centeredText(21, 'brand'), fontFamily: 'JosefinSans_600SemiBold', letterSpacing: -0.5 },
   settingsButton: {
     width: 40,
     height: 40,
@@ -1653,7 +1654,7 @@ const styles = StyleSheet.create({
   settingsList: { backgroundColor: '#FFFFFF', borderRadius: 18, borderWidth: 1, borderColor: '#EEEDE9', paddingHorizontal: 16 },
   settingsRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: '#F0EFEC' },
   settingsRowLast: { borderBottomWidth: 0 },
-  settingsCategory: { flex: 1, color: ink, fontSize: 14, fontFamily: 'JosefinSans_500Medium' },
+  settingsCategory: { flex: 1, color: ink, ...centeredText(14, 'label'), fontFamily: 'JosefinSans_500Medium' },
   content: { paddingHorizontal: 25, paddingTop: 12, paddingBottom: 24 },
   wellbeingContent: { paddingHorizontal: 25, paddingTop: 26, paddingBottom: 36 },
   wellbeingHeading: { color: ink, fontSize: 24, fontFamily: 'JosefinSans_600SemiBold', letterSpacing: -0.5, marginBottom: 20 },
@@ -1661,9 +1662,8 @@ const styles = StyleSheet.create({
   wellbeingCard: { backgroundColor: '#FFFFFF', borderRadius: 18, borderWidth: 1, borderColor: '#EEEDE9', padding: 16, marginBottom: 14 },
   wellbeingCardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   wellbeingTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  wellbeingCardTitle: { color: ink, fontSize: 16, fontFamily: 'JosefinSans_600SemiBold' },
+  wellbeingCardTitle: { color: ink, ...centeredText(16, 'label'), fontFamily: 'JosefinSans_600SemiBold' },
   wellbeingEditingDate: { color: '#777671', fontSize: 11, fontFamily: 'JosefinSans_500Medium', marginTop: 10 },
-  wellbeingArrow: { color: '#777671', fontSize: 24, lineHeight: 28, paddingHorizontal: 4 },
   wellbeingPrompt: { color: '#777671', fontSize: 12, fontFamily: 'JosefinSans_400Regular', marginTop: 12, lineHeight: 18 },
   sleepSliderContainer: { marginTop: 12, paddingHorizontal: 8 },
   sleepSliderHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
@@ -1688,11 +1688,11 @@ const styles = StyleSheet.create({
   workoutChoiceTextSelected: { color: '#D78345' },
   wellbeingHistory: { borderTopWidth: 1, borderTopColor: '#F0EFEC', marginTop: 16, paddingTop: 8 },
   wellbeingHistoryHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 4 },
-  wellbeingMonth: { color: ink, fontSize: 12, fontFamily: 'JosefinSans_600SemiBold' },
+  wellbeingMonth: { color: ink, ...centeredText(12, 'label'), fontFamily: 'JosefinSans_600SemiBold' },
   wellbeingWeekday: { width: '14.2857%', textAlign: 'center', color: muted, fontSize: 10, paddingVertical: 5, fontFamily: 'JosefinSans_400Regular' },
   wellbeingCalendarCell: { width: '14.2857%', height: 31, alignItems: 'center', justifyContent: 'center' },
   wellbeingCalendarDay: { width: 29, height: 29, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  wellbeingCalendarText: { color: ink, fontSize: 11, fontFamily: 'JosefinSans_500Medium' },
+  wellbeingCalendarText: { color: ink, ...centeredText(11, 'number'), fontFamily: 'JosefinSans_500Medium' },
   wellbeingFuture: { color: '#D3D2CE' },
   wellbeingRecordedText: { color: '#FFFFFF' },
   sleepLightCalendarText: { color: '#3F3851' },
@@ -1700,7 +1700,7 @@ const styles = StyleSheet.create({
   homeSections: { flexDirection: 'row', backgroundColor: '#EFEEEB', borderRadius: 14, padding: 4, marginBottom: 18 },
   homeSection: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 11 },
   homeSectionSelected: { backgroundColor: '#FFFFFF' },
-  homeSectionText: { color: muted, fontSize: 13, fontFamily: 'JosefinSans_500Medium' },
+  homeSectionText: { color: muted, ...centeredText(13, 'label'), fontFamily: 'JosefinSans_500Medium' },
   homeSectionTextSelected: { color: ink, fontFamily: 'JosefinSans_600SemiBold' },
   blankPage: { flex: 1, backgroundColor: paper },
   dateSelector: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 8 },
@@ -1710,11 +1710,11 @@ const styles = StyleSheet.create({
   dateTrack: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dateSelectionPill: { position: 'absolute', left: 0, top: 0, width: 38, height: 38, borderRadius: 19, backgroundColor: ink },
   dateButton: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
-  dateText: { color: '#777671', fontSize: 14, fontFamily: 'JosefinSans_500Medium' },
+  dateText: { color: '#777671', ...centeredText(14, 'number'), fontFamily: 'JosefinSans_500Medium' },
   dateTextSelected: { color: '#FFFFFF', fontFamily: 'JosefinSans_600SemiBold' },
   sectionHeading: { marginTop: 12, marginBottom: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionTitle: { color: ink, fontSize: 21, letterSpacing: -0.4, fontFamily: 'JosefinSans_600SemiBold' },
-  countText: { color: muted, fontSize: 10, letterSpacing: 0.2, fontFamily: 'JosefinSans_400Regular' },
+  countText: { color: muted, ...centeredText(10, 'number'), letterSpacing: 0.2, fontFamily: 'JosefinSans_400Regular' },
   addTaskButton: {
     width: 60,
     height: 60,
@@ -1731,8 +1731,8 @@ const styles = StyleSheet.create({
   taskCheckButton: { width: 32, height: 42, alignItems: 'center', justifyContent: 'center' },
   taskCopy: { flex: 1, marginLeft: 12 },
   deadlineDate: { color: muted, fontSize: 11, marginTop: 5, fontFamily: 'JosefinSans_400Regular' },
-  taskTitle: { fontSize: 13, color: '#292928', fontFamily: 'JosefinSans_500Medium' },
-  taskTitleDone: { fontSize: 13, color: '#9B9A96', textDecorationLine: 'line-through', textDecorationColor: ink, fontFamily: 'JosefinSans_400Regular' },
+  taskTitle: { ...centeredText(13, 'label'), color: '#292928', fontFamily: 'JosefinSans_500Medium' },
+  taskTitleDone: { ...centeredText(13, 'label'), color: '#9B9A96', textDecorationLine: 'line-through', textDecorationColor: ink, fontFamily: 'JosefinSans_400Regular' },
   taskActions: { width: 24, height: 36, alignItems: 'center', justifyContent: 'center', zIndex: 2 },
   taskMore: { width: 24, height: 32, alignItems: 'center', justifyContent: 'center' },
   taskPopover: {
@@ -1813,24 +1813,22 @@ const styles = StyleSheet.create({
   taskDateValue: { color: ink, minWidth: 122, textAlign: 'center', fontSize: 13, fontFamily: 'JosefinSans_500Medium' },
   calendar: { backgroundColor: '#FFFFFF', borderRadius: 14, padding: 10 },
   calendarHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' },
-  calendarTitle: { color: ink, fontSize: 14, fontFamily: 'JosefinSans_600SemiBold', minWidth: 130, textAlign: 'center' },
-  calendarNav: { color: ink, fontSize: 24, paddingHorizontal: 8 },
-  calendarNavDisabled: { opacity: 0.25 },
+  calendarTitle: { color: ink, ...centeredText(14, 'label'), fontFamily: 'JosefinSans_600SemiBold', minWidth: 130, textAlign: 'center' },
   monthGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 8 },
   monthCell: { width: '25%', height: 46, alignItems: 'center', justifyContent: 'center' },
   monthChoice: { minWidth: 54, paddingVertical: 8, paddingHorizontal: 8, borderRadius: 14, alignItems: 'center' },
   monthChoiceSelected: { backgroundColor: ink },
-  monthText: { color: ink, fontSize: 13, fontFamily: 'JosefinSans_500Medium' },
+  monthText: { color: ink, ...centeredText(13, 'label'), fontFamily: 'JosefinSans_500Medium' },
   monthTextSelected: { color: '#FFFFFF' },
   calendarGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   calendarWeekday: { width: '14.2857%', textAlign: 'center', color: muted, fontSize: 11, paddingVertical: 4 },
   calendarCell: { width: '14.2857%', height: 30, alignItems: 'center', justifyContent: 'center' },
   calendarDay: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  calendarDayText: { color: ink, fontSize: 12, fontFamily: 'JosefinSans_500Medium' },
+  calendarDayText: { color: ink, ...centeredText(12, 'number'), fontFamily: 'JosefinSans_500Medium' },
   calendarDayTextSelected: { color: '#FFFFFF' },
   timeSection: { marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#F0EFEC', alignItems: 'center' },
   timeToggle: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', minHeight: 32 },
-  timeLabel: { color: '#383835', fontSize: 13, fontFamily: 'JosefinSans_500Medium' },
+  timeLabel: { color: '#383835', ...centeredText(13, 'label'), fontFamily: 'JosefinSans_500Medium' },
   timeCheck: { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' },
   timeCheckOverlay: { position: 'absolute' },
   timePicker: { height: 108, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
@@ -1838,8 +1836,7 @@ const styles = StyleSheet.create({
   timeWheel: { width: 60, flexGrow: 0, height: 108 },
   timeWheelContent: { paddingVertical: 36 },
   timeWheelItem: { height: 36, alignItems: 'center', justifyContent: 'center' },
-  timeSeparator: { color: ink, fontSize: 20, fontFamily: 'JosefinSans_600SemiBold' },
-  timeValue: { color: ink, fontSize: 22, fontFamily: 'JosefinSans_600SemiBold' },
+  timeValue: { color: ink, ...centeredText(22, 'number'), fontFamily: 'JosefinSans_600SemiBold' },
   modalActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10, marginTop: 16 },
   saveTaskButton: { minHeight: 46, minWidth: 112, paddingHorizontal: 18, borderRadius: 14, backgroundColor: ink, alignItems: 'center', justifyContent: 'center' },
   saveTaskButtonDisabled: { opacity: 0.45 },

@@ -1,3 +1,4 @@
+import { centeredText, PlusMark } from './Alignment';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -274,7 +275,7 @@ export function WaterPage({ water, day, picking, close }: {
                           </Pressable>
                         ))}
                         <Pressable accessibilityRole="button" accessibilityLabel={`Add drink to ${category.title}`} style={[s.tile, s.addTile]} onPress={() => { sound('tap'); setCustomCategory(category.title); setEditingIndex(undefined); setCustomName(''); setCustomPercent(''); setCustomShape(category.drinks[0].shape); }}>
-                          <Text style={s.addIcon}>+</Text>
+                          <PlusMark size={27} color="#777773" />
                         </Pressable>
                       </View>
                     </View>
@@ -388,7 +389,7 @@ const s = StyleSheet.create({
   notice: { margin: 18, fontFamily: medium, color: '#994343' },
   glass: { width: 200, height: 240, alignSelf: 'center', overflow: 'hidden', backgroundColor: '#E9F3F9', marginVertical: 18 },
   progressRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, minHeight: 48 },
-  total: { flexShrink: 1, textAlign: 'center', fontSize: 34, fontFamily: bold, color: '#171717' },
+  total: { flexShrink: 1, textAlign: 'center', ...centeredText(34, 'number'), fontFamily: bold, color: '#171717' },
   goal: { fontSize: 23, fontFamily: medium, color: '#737370' },
   volumeError: { textAlign: 'center', fontSize: 14, fontFamily: medium, color: '#AC5353', marginTop: 10 },
   summary: { textAlign: 'center', fontSize: 14, fontFamily: medium, color: '#51687B', marginTop: 10 },
@@ -407,14 +408,13 @@ const s = StyleSheet.create({
   iconChoice: { width: 58, height: 58, alignItems: 'center', justifyContent: 'center', backgroundColor: 'white', borderRadius: 15, borderWidth: 1.5, borderColor: 'transparent' },
   iconSelected: { borderColor: '#171717' },
   addTile: { justifyContent: 'center', minHeight: 95 },
-  addIcon: { fontSize: 35, color: '#777773', fontWeight: '300' },
   input: { fontSize: 32, textAlign: 'center', fontFamily: bold, color: '#171717', padding: 14, backgroundColor: 'white', borderRadius: 14 },
   chip: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44, marginTop: 10, borderRadius: 12, backgroundColor: 'white' },
   presets: { marginTop: 20 },
   presetHeading: { fontFamily: bold, fontSize: 10, letterSpacing: 1, color: '#858585', marginBottom: 9 },
   presetRow: { flexDirection: 'row', gap: 8 },
   presetButton: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 42, borderRadius: 21, backgroundColor: '#EAEAE8' },
-  presetText: { fontFamily: bold, fontSize: 15, color: '#222222' },
+  presetText: { fontFamily: bold, ...centeredText(15, 'number'), color: '#222222' },
   active: { backgroundColor: '#171717' },
   white: { color: 'white' },
   save: { backgroundColor: '#171717', borderRadius: 15, alignItems: 'center', padding: 18, marginTop: 20 },

@@ -1,8 +1,8 @@
 # ReVital
 
-ReVital is a personal productivity app prototype for Android, built with React Native and Expo. Version **0.6.0** adds sound effects and refinements to the Personal page.
+ReVital is a personal productivity app prototype for Android, built with React Native and Expo. Version **0.6.1** improves icon and text alignment throughout the app.
 
-## 0.6.0 prototype
+## 0.6.1 prototype
 
 - Premium black, white, and neutral gray palette
 - Josefin Sans typography
