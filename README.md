@@ -1,13 +1,13 @@
 # ReVital
 
-ReVital is a personal productivity app prototype for Android, built with React Native and Expo. Version **0.4.1** includes a water tracker with a customizable daily goal and drink logging.
+ReVital is a personal productivity app prototype for Android, built with React Native and Expo. Version **0.4.2** adds custom drinks and improves task time and date navigation.
 
-## 0.4.1 prototype
+## 0.4.2 prototype
 
 - Premium black, white, and neutral gray palette
 - Josefin Sans typography
 - ReVital name and settings icon in the top bar
-- Five-day horizontal date selector, starting on the current date
+- Five-day horizontal date selector, starting on the current date, with January 1, 2027 as the earliest date
 - Swipe the date wheel to scroll smoothly through dates, with each day updating as it passes the center
 - Add tasks from the centered plus button, choose a date and optionally set a time
 - Add deadlines with a due date and optional time, shown in order of earliest due date
@@ -23,6 +23,7 @@ ReVital is a personal productivity app prototype for Android, built with React N
 - Choose Wellbeing categories and their display order in Settings
 - Animated bottom navigation for Home, Wellbeing, Track, and Progress
 - Log drinks with estimated water content, manual amounts, and quick serving sizes
+- Create custom drinks in any category with a name, water percentage, and icon
 - Set a daily water goal in ml or US fluid ounces and watch the animated glass fill
 - View water progress in the Wellbeing calendar
 - Progress is a blank placeholder page

@@ -132,11 +132,11 @@ const moodOptions = [
   { label: 'Great', color: '#43825B', eyes: 'M7.5 9.8q1.2-2 2.4 0M14.1 9.8q1.2-2 2.4 0', mouth: 'M7.5 13.5c.9 4.7 8.1 4.7 9 0H7.5Z' },
 ];
 
-const minimumTaskDate = new Date(1970, 0, 1);
+const minimumTaskDate = new Date(2027, 0, 1);
 const starterTasks: Task[] = [
-  { id: 'plan-week', title: 'Plan the week ahead', completed: false, date: getDateKey(new Date()) },
-  { id: 'mindful-walk', title: 'Take a mindful walk', completed: false, date: getDateKey(new Date()) },
-  { id: 'drink-water', title: 'Drink a glass of water', completed: true, date: getDateKey(new Date()) },
+  { id: 'plan-week', title: 'Plan the week ahead', completed: false, date: getDateKey(getWellbeingToday()) },
+  { id: 'mindful-walk', title: 'Take a mindful walk', completed: false, date: getDateKey(getWellbeingToday()) },
+  { id: 'drink-water', title: 'Drink a glass of water', completed: true, date: getDateKey(getWellbeingToday()) },
 ];
 
 function addDays(date: Date, days: number) {
@@ -155,7 +155,7 @@ function getDateKey(date: Date) {
 function getWellbeingToday() {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return today;
+  return today < minimumTaskDate ? new Date(minimumTaskDate) : today;
 }
 
 function AppIcon({
@@ -866,7 +866,7 @@ function WellbeingCard({
       {section === 'wellbeing' && (
         <View style={styles.wellbeingHistory}>
           <View style={styles.wellbeingHistoryHeader}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Previous month for ${title}`} disabled={month.getFullYear() === 1970 && month.getMonth() === 0} onPress={() => setMonth(date => new Date(date.getFullYear(), date.getMonth() - 1, 1))} hitSlop={8}><Text style={[styles.wellbeingArrow, month.getFullYear() === 1970 && month.getMonth() === 0 && styles.calendarNavDisabled]}>‹</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Previous month for ${title}`} disabled={month.getFullYear() === 2027 && month.getMonth() === 0} onPress={() => setMonth(date => new Date(date.getFullYear(), date.getMonth() - 1, 1))} hitSlop={8}><Text style={[styles.wellbeingArrow, month.getFullYear() === 2027 && month.getMonth() === 0 && styles.calendarNavDisabled]}>‹</Text></Pressable>
             <Text style={styles.wellbeingMonth}>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel={`Next month for ${title}`} disabled={month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth()} onPress={() => setMonth(date => new Date(date.getFullYear(), date.getMonth() + 1, 1))} hitSlop={8}><Text style={[styles.wellbeingArrow, month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth() && styles.calendarNavDisabled]}>›</Text></Pressable>
           </View>
@@ -1024,6 +1024,7 @@ export default function App() {
   const [hasTime, setHasTime] = useState(false);
   const [hour, setHour] = useState(9);
   const [minute, setMinute] = useState(0);
+  const timeHasBeenSet = useRef(false);
   const selectedMenuTask = menu && tasks.find(task => task.id === menu.id);
   const visibleTasks = tasks.filter((task) => task.kind !== 'deadline' && task.date === getDateKey(selectedDate));
   const deadlines = tasks
@@ -1114,7 +1115,8 @@ export default function App() {
     setCalendarOpen(false);
     setMonthPickerOpen(false);
     setHasTime(false);
-    setHour(9);
+    timeHasBeenSet.current = false;
+    setHour((new Date().getHours() + 1) % 24);
     setMinute(0);
     setTaskModalMode('editor');
   };
@@ -1148,7 +1150,8 @@ export default function App() {
     setCalendarOpen(false);
     setMonthPickerOpen(false);
     setHasTime(Boolean(selectedMenuTask.time));
-    const [savedHour, savedMinute] = (selectedMenuTask.time ?? '09:00').split(':').map(Number);
+    timeHasBeenSet.current = Boolean(selectedMenuTask.time);
+    const [savedHour, savedMinute] = (selectedMenuTask.time ?? `${String((new Date().getHours() + 1) % 24).padStart(2, '0')}:00`).split(':').map(Number);
     setHour(savedHour);
     setMinute(savedMinute);
     setMenu(null);
@@ -1343,6 +1346,7 @@ export default function App() {
                         <GestureDetector gesture={dragGesture}>
                           <View accessible accessibilityLabel={`${task.title}. Long press to reorder`} style={styles.taskCopy}>
                             <Text style={task.completed ? styles.taskTitleDone : styles.taskTitle}>{task.title}</Text>
+                            {task.time && <Text style={styles.deadlineDate}>{task.time}</Text>}
                           </View>
                         </GestureDetector>
                         <View style={styles.taskActions} onTouchStart={event => event.stopPropagation()}>
@@ -1424,7 +1428,7 @@ export default function App() {
         )}
         {!settingsOpen && <BottomNavigation
           activeTab={activeTab}
-          onSelect={tab => { setMenu(null); setActiveTab(tab); }}
+          onSelect={tab => { setMenu(null); if (tab === 'home' && activeTab !== 'home') setSelectedDate(getWellbeingToday()); setActiveTab(tab); }}
           onAddTask={activeTab === 'track' ? () => setPickingDrink(true) : openNewTask}
         />}
         {menu && selectedMenuTask && (
@@ -1493,7 +1497,7 @@ export default function App() {
                     <ExpandableSection open={calendarOpen}>
                       <View style={styles.calendar}>
                         <View style={styles.calendarHeader}>
-                          <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Previous year' : 'Previous month'} disabled={calendarMonth.getFullYear() === 1970 && (monthPickerOpen || calendarMonth.getMonth() === 0)} onPress={() => setCalendarMonth(d => monthPickerOpen ? new Date(d.getFullYear() - 1, d.getMonth(), 1) : new Date(d.getFullYear(), d.getMonth() - 1, 1))}><Text style={[styles.calendarNav, calendarMonth.getFullYear() === 1970 && (monthPickerOpen || calendarMonth.getMonth() === 0) && styles.calendarNavDisabled]}>‹</Text></Pressable>
+                          <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Previous year' : 'Previous month'} disabled={calendarMonth.getFullYear() === 2027 && (monthPickerOpen || calendarMonth.getMonth() === 0)} onPress={() => setCalendarMonth(d => monthPickerOpen ? new Date(d.getFullYear() - 1, d.getMonth(), 1) : new Date(d.getFullYear(), d.getMonth() - 1, 1))}><Text style={[styles.calendarNav, calendarMonth.getFullYear() === 2027 && (monthPickerOpen || calendarMonth.getMonth() === 0) && styles.calendarNavDisabled]}>‹</Text></Pressable>
                           <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Show days' : 'Choose month and year'} accessibilityState={{ expanded: monthPickerOpen }} onPress={() => { if (!monthPickerOpen) setTaskEditorDate(null); setMonthPickerOpen(open => !open); }}>
                             <Text style={styles.calendarTitle}>{monthPickerOpen ? calendarMonth.getFullYear() : calendarMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}  ▾</Text>
                           </Pressable>
@@ -1536,7 +1540,14 @@ export default function App() {
                         </View>
                         )}
                         {!monthPickerOpen && taskEditorDate && <View style={styles.timeSection}>
-                          <TimeCheck checked={hasTime} onToggle={() => setHasTime(value => !value)} />
+                          <TimeCheck checked={hasTime} onToggle={() => {
+                            if (!hasTime && !timeHasBeenSet.current) {
+                              setHour((new Date().getHours() + 1) % 24);
+                              setMinute(0);
+                              timeHasBeenSet.current = true;
+                            }
+                            setHasTime(value => !value);
+                          }} />
                           <ExpandableSection open={hasTime}>
                             <View style={styles.timePicker}>
                               <View pointerEvents="none" style={styles.timeSelection} />

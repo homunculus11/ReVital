@@ -13,7 +13,7 @@ function group(title: string, shape: string, items: [string, number, string][]) 
 // Approximate water content. Recipes and brands vary.
 const groups = [
   group('Water', 'water', [
-    ['Water', 100, '#389CE6'], ['Sparkling', 100, '#49BDD0'], ['Lemon water', 99, '#CEAE31'],
+    ['Water', 100, '#389CE6'], ['Sparkling Water', 100, '#49BDD0'], ['Lemon water', 99, '#CEAE31'],
   ]),
   group('Hot drinks', 'mug', [
     ['Black coffee', 99, '#73462C'], ['Espresso', 97, '#482A21'], ['Latte', 89, '#C09368'],
@@ -35,7 +35,7 @@ const groups = [
     ['Iced tea', 92, '#BD7938'], ['Iced coffee', 95, '#986449'], ['Energy drink', 89, '#9254CA'],
     ['Sports drink', 94, '#238ACB'], ['Kombucha', 95, '#C38B39'], ['Protein shake', 85, '#6573AD'],
   ]),
-  group('Alcoholic drinks', 'stem', [
+  group('Alcohol', 'stem', [
     ['Beer', 92, '#D9A032'], ['Cider', 89, '#CC8033'], ['Red wine', 86, '#9C3450'],
     ['White wine', 86, '#C6AF67'], ['Champagne', 87, '#B6A65A'], ['Spirits', 60, '#A56C43'],
   ]),
@@ -65,18 +65,21 @@ function DrinkIcon({ drink }: { drink: Drink }) {
         <Path d="M11 3h14" stroke={color} strokeWidth={2} strokeLinecap="round" />
         <Path d="M8 18q9 4 20-6v6q-10 9-20 6Z" fill="white" opacity={0.6} />
       </>}
+      {shape === 'glass' && <><Path d="M7 7h22l-3 23H10Z" fill={color} /><Path d="M8 12h20" stroke="white" strokeWidth={2} opacity={0.7} /></>}
+      {shape === 'cup' && <><Path d="M6 7h24l-4 25H10Z" fill={color} /><Path d="M4 7h28M12 3h12" stroke={color} strokeWidth={2.5} strokeLinecap="round" /></>}
+      {shape === 'carton' && <><Path d="M10 4h13l5 7v21H8V11Z" fill={color} /><Path d="M10 4 8 11h20M13 19h10" stroke="white" strokeWidth={2} opacity={0.7} /></>}
       {shape === 'stem' && <>
         <Path d="M8 4h20l1 9a11 11 0 0 1-22 0Z" fill={color} />
         <Path d="M18 22v10m-6 0h12" stroke={color} strokeWidth={2.5} strokeLinecap="round" />
       </>}
       <Path d={shape === 'stem' ? 'M11 10v4' : 'M13 20v5'} stroke="white" strokeWidth={2.5} opacity={0.65} strokeLinecap="round" />
-      {drink.name === 'Sparkling' && <Circle cx={27} cy={8} r={3} fill={color} />}
+      {(drink.name === 'Sparkling' || drink.name === 'Sparkling Water') && <Circle cx={27} cy={8} r={3} fill={color} />}
     </Svg>
   );
 }
 
 type Log = { drink: Drink; ml: number; timestamp: number };
-type WaterData = { goal: number; unit: Unit; days: Record<string, Log[]>; adjustments?: Record<string, number> };
+type WaterData = { goal: number; unit: Unit; days: Record<string, Log[]>; adjustments?: Record<string, number>; customDrinks?: Record<string, Drink[]> };
 const storageKey = 'revital.water.v1';
 const initial: WaterData = { goal: 2000, unit: 'ml', days: {} };
 const waterMl = (log: Log) => log.ml * log.drink.percent / 100;
@@ -91,6 +94,14 @@ export function WaterPage({ water, day, picking, close }: {
   const { data, setData, totals, status, failed } = water;
   const [goalMode, setGoalMode] = useState(false);
   const [drink, setDrink] = useState<Drink>();
+  const [customCategory, setCustomCategory] = useState<string>();
+  const [customName, setCustomName] = useState('');
+  const [customPercent, setCustomPercent] = useState('');
+  const [customShape, setCustomShape] = useState('water');
+  const customPercentValue = Number(customPercent.replace(',', '.'));
+  const customValid = customName.trim().length > 0 && customPercent.trim() !== '' && Number.isFinite(customPercentValue) && customPercentValue >= 0 && customPercentValue <= 100;
+  const iconChoices = ['water', 'mug', 'bottle', 'straw', 'can', 'stem', 'glass', 'cup', 'carton'];
+  const iconLabels: Record<string, string> = { water: 'Drop', mug: 'Mug', bottle: 'Bottle', straw: 'Straw cup', can: 'Can', stem: 'Wine glass', glass: 'Glass', cup: 'Takeaway cup', carton: 'Carton' };
   const [unit, setUnit] = useState(data.unit);
   const [amount, setAmount] = useState('');
   const [exactMl, setExactMl] = useState<number>();
@@ -122,6 +133,7 @@ export function WaterPage({ water, day, picking, close }: {
   function dismiss() {
     setGoalMode(false);
     setDrink(undefined);
+    setCustomCategory(undefined);
     close();
   }
   function save() {
@@ -168,17 +180,37 @@ export function WaterPage({ water, day, picking, close }: {
           </View>
         ))}
       </ScrollView>
-      <Modal transparent animationType="slide" visible={picking || goalMode} onRequestClose={drink ? () => setDrink(undefined) : dismiss}>
+      <Modal transparent animationType="slide" visible={picking || goalMode} onRequestClose={customCategory ? () => setCustomCategory(undefined) : drink ? () => setDrink(undefined) : dismiss}>
         <KeyboardAvoidingView behavior="height" style={s.backdrop}>
           <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} />
           <View style={s.sheet}>
             <View style={s.row}>
-              {drink && <Pressable accessibilityLabel="Back to drinks" onPress={() => setDrink(undefined)}><Text style={s.close}>‹</Text></Pressable>}
-              <Text style={[s.title, { flex: 1 }]}>{goalMode ? 'Daily water goal' : drink?.name ?? 'Add a drink'}</Text>
+              {(drink || customCategory) && <Pressable accessibilityLabel="Back to drinks" onPress={() => { setDrink(undefined); setCustomCategory(undefined); }}><Text style={s.close}>‹</Text></Pressable>}
+              <Text style={[s.title, { flex: 1 }]}>{customCategory ? 'New drink' : goalMode ? 'Daily water goal' : drink?.name ?? 'Add a drink'}</Text>
               <Pressable hitSlop={8} accessibilityLabel="Close" onPress={dismiss}><Text style={s.close}>×</Text></Pressable>
             </View>
-            <ScrollView key={drink?.name ?? 'list'} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-              {goalMode || drink ? (
+            <ScrollView key={customCategory ?? drink?.name ?? 'list'} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              {customCategory ? (
+                <>
+                  <Text style={s.formLabel}>Drink name</Text>
+                  <TextInput accessibilityLabel="Drink name" placeholder="Name your drink" placeholderTextColor="#999995" value={customName} onChangeText={setCustomName} maxLength={60} style={s.formInput} />
+                  <Text style={s.formLabel}>Water percentage</Text>
+                  <TextInput accessibilityLabel="Water percentage" placeholder="0–100%" placeholderTextColor="#999995" keyboardType="decimal-pad" value={customPercent} onChangeText={setCustomPercent} style={s.formInput} />
+                  {customPercent.trim() !== '' && (!Number.isFinite(customPercentValue) || customPercentValue < 0 || customPercentValue > 100) && <Text accessibilityRole="alert" style={s.volumeError}>Enter a percentage from 0 to 100.</Text>}
+                  <Text style={s.formLabel}>Choose an icon</Text>
+                  <View style={s.iconGrid}>{iconChoices.map(shape => (
+                    <Pressable key={shape} accessibilityRole="radio" accessibilityLabel={iconLabels[shape]} accessibilityState={{ selected: customShape === shape }} onPress={() => setCustomShape(shape)} style={[s.iconChoice, customShape === shape && s.iconSelected]}>
+                      <DrinkIcon drink={{ name: '', percent: 100, color: '#606A70', shape }} />
+                    </Pressable>
+                  ))}</View>
+                  <Pressable disabled={!customValid} style={[s.save, !customValid && { opacity: 0.4 }]} onPress={() => {
+                    if (!customValid) return;
+                    const item: Drink = { name: customName.trim(), percent: customPercentValue, shape: customShape, color: '#637F91' };
+                    setData(prev => ({ ...prev, customDrinks: { ...prev.customDrinks, [customCategory]: [...(prev.customDrinks?.[customCategory] ?? []), item] } }));
+                    setCustomCategory(undefined);
+                  }}><Text style={[s.label, s.white]}>Save drink</Text></Pressable>
+                </>
+              ) : goalMode || drink ? (
                 <>
                   <TextInput accessibilityLabel={goalMode ? 'Daily goal' : 'Serving size'} keyboardType="decimal-pad" selectTextOnFocus
                     value={amount} style={s.input} onChangeText={text => { setAmount(text); setExactMl(undefined); }} />
@@ -213,14 +245,17 @@ export function WaterPage({ water, day, picking, close }: {
                     <View key={category.title}>
                       <Text style={s.heading}>{category.title}</Text>
                       <View style={s.grid}>
-                        {category.drinks.map(item => (
-                          <Pressable key={item.name} style={({ pressed }) => [s.tile, pressed && { opacity: 0.5 }]}
+                        {[...category.drinks, ...(data.customDrinks?.[category.title] ?? [])].map((item, index) => (
+                          <Pressable key={`${item.name}-${index}`} style={({ pressed }) => [s.tile, pressed && { opacity: 0.5 }]}
                             onPress={() => { setUnit(data.unit); setExactMl(undefined); setAmount(''); setDrink(item); }}>
                             <DrinkIcon drink={item} />
                             <Text style={[s.label, { textAlign: 'center' }]}>{item.name}</Text>
                             <Text style={s.small}>{item.percent}% water</Text>
                           </Pressable>
                         ))}
+                        <Pressable accessibilityRole="button" accessibilityLabel={`Add drink to ${category.title}`} style={[s.tile, s.addTile]} onPress={() => { setCustomCategory(category.title); setCustomName(''); setCustomPercent(''); setCustomShape(category.drinks[0].shape); }}>
+                          <Text style={s.addIcon}>+</Text>
+                        </Pressable>
                       </View>
                     </View>
                   ))}
@@ -344,6 +379,13 @@ const s = StyleSheet.create({
   sheet: { maxHeight: '86%', backgroundColor: '#F8F8F6', padding: 20, paddingBottom: 32, borderTopLeftRadius: 26, borderTopRightRadius: 26, gap: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 9 },
   tile: { width: '32%', paddingVertical: 13, paddingHorizontal: 3, borderRadius: 16, backgroundColor: 'white', alignItems: 'center', gap: 4 },
+  formLabel: { fontFamily: bold, fontSize: 15, color: '#272727', marginTop: 20, marginBottom: 8 },
+  formInput: { fontFamily: medium, fontSize: 17, color: '#171717', backgroundColor: 'white', paddingHorizontal: 15, paddingVertical: 13, borderRadius: 14 },
+  iconGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
+  iconChoice: { width: 58, height: 58, alignItems: 'center', justifyContent: 'center', backgroundColor: 'white', borderRadius: 15, borderWidth: 1.5, borderColor: 'transparent' },
+  iconSelected: { borderColor: '#171717' },
+  addTile: { justifyContent: 'center', minHeight: 95 },
+  addIcon: { fontSize: 35, color: '#777773', fontWeight: '300' },
   input: { fontSize: 32, textAlign: 'center', fontFamily: bold, color: '#171717', padding: 14, backgroundColor: 'white', borderRadius: 14 },
   chip: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44, marginTop: 10, borderRadius: 12, backgroundColor: 'white' },
   presets: { marginTop: 20 },
