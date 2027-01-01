@@ -1365,7 +1365,7 @@ export default function App() {
           </View>
         ) : activeTab === 'plan' ? (
           <ScrollView contentContainerStyle={styles.wellbeingContent} showsVerticalScrollIndicator={false}>
-            <Text style={styles.wellbeingHeading}>Wellbeing</Text>
+            <Text style={styles.wellbeingHeading}>{wellbeingSection === 'wellbeing' ? 'Wellbeing' : 'Tracker'}</Text>
             <View style={styles.homeSections} accessibilityRole="tablist">
               {([{ id: 'wellbeing', label: 'Wellbeing' }, { id: 'tracker', label: 'Tracker' }] as const).map(section => (
                 <Pressable key={section.id} accessibilityRole="tab" accessibilityState={{ selected: wellbeingSection === section.id }} onPress={() => setWellbeingSection(section.id)} style={[styles.homeSection, wellbeingSection === section.id && styles.homeSectionSelected]}>
