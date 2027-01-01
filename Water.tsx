@@ -95,6 +95,7 @@ export function WaterPage({ water, day, picking, close }: {
   const [goalMode, setGoalMode] = useState(false);
   const [drink, setDrink] = useState<Drink>();
   const [customCategory, setCustomCategory] = useState<string>();
+  const [editingIndex, setEditingIndex] = useState<number>();
   const [customName, setCustomName] = useState('');
   const [customPercent, setCustomPercent] = useState('');
   const [customShape, setCustomShape] = useState('water');
@@ -134,6 +135,7 @@ export function WaterPage({ water, day, picking, close }: {
     setGoalMode(false);
     setDrink(undefined);
     setCustomCategory(undefined);
+    setEditingIndex(undefined);
     close();
   }
   function save() {
@@ -185,8 +187,8 @@ export function WaterPage({ water, day, picking, close }: {
           <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} />
           <View style={s.sheet}>
             <View style={s.row}>
-              {(drink || customCategory) && <Pressable accessibilityLabel="Back to drinks" onPress={() => { setDrink(undefined); setCustomCategory(undefined); }}><Text style={s.close}>‹</Text></Pressable>}
-              <Text style={[s.title, { flex: 1 }]}>{customCategory ? 'New drink' : goalMode ? 'Daily water goal' : drink?.name ?? 'Add a drink'}</Text>
+              {(drink || customCategory) && <Pressable accessibilityLabel="Back to drinks" onPress={() => { setDrink(undefined); setCustomCategory(undefined); setEditingIndex(undefined); }}><Text style={s.close}>‹</Text></Pressable>}
+              <Text style={[s.title, { flex: 1 }]}>{customCategory ? (editingIndex === undefined ? 'New drink' : 'Edit drink') : goalMode ? 'Daily water goal' : drink?.name ?? 'Add a drink'}</Text>
               <Pressable hitSlop={8} accessibilityLabel="Close" onPress={dismiss}><Text style={s.close}>×</Text></Pressable>
             </View>
             <ScrollView key={customCategory ?? drink?.name ?? 'list'} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -205,10 +207,22 @@ export function WaterPage({ water, day, picking, close }: {
                   ))}</View>
                   <Pressable disabled={!customValid} style={[s.save, !customValid && { opacity: 0.4 }]} onPress={() => {
                     if (!customValid) return;
-                    const item: Drink = { name: customName.trim(), percent: customPercentValue, shape: customShape, color: '#637F91' };
-                    setData(prev => ({ ...prev, customDrinks: { ...prev.customDrinks, [customCategory]: [...(prev.customDrinks?.[customCategory] ?? []), item] } }));
+                    const item: Drink = { name: customName.trim(), percent: customPercentValue, shape: customShape, color: editingIndex === undefined ? '#637F91' : (data.customDrinks?.[customCategory]?.[editingIndex]?.color ?? '#637F91') };
+                    setData(prev => {
+                      const existing = prev.customDrinks?.[customCategory] ?? [];
+                      const updated = editingIndex === undefined ? [...existing, item] : existing.map((entry, index) => index === editingIndex ? item : entry);
+                      return { ...prev, customDrinks: { ...prev.customDrinks, [customCategory]: updated } };
+                    });
                     setCustomCategory(undefined);
+                    setEditingIndex(undefined);
                   }}><Text style={[s.label, s.white]}>Save drink</Text></Pressable>
+                  {editingIndex !== undefined && <Pressable accessibilityRole="button" style={s.deleteDrink} onPress={() => {
+                    const category = customCategory;
+                    const index = editingIndex;
+                    setData(prev => ({ ...prev, customDrinks: { ...prev.customDrinks, [category]: (prev.customDrinks?.[category] ?? []).filter((_, i) => i !== index) } }));
+                    setCustomCategory(undefined);
+                    setEditingIndex(undefined);
+                  }}><Text style={s.deleteDrinkText}>Delete drink</Text></Pressable>}
                 </>
               ) : goalMode || drink ? (
                 <>
@@ -247,13 +261,14 @@ export function WaterPage({ water, day, picking, close }: {
                       <View style={s.grid}>
                         {[...category.drinks, ...(data.customDrinks?.[category.title] ?? [])].map((item, index) => (
                           <Pressable key={`${item.name}-${index}`} style={({ pressed }) => [s.tile, pressed && { opacity: 0.5 }]}
-                            onPress={() => { setUnit(data.unit); setExactMl(undefined); setAmount(''); setDrink(item); }}>
+                            onPress={() => { setUnit(data.unit); setExactMl(undefined); setAmount(''); setDrink(item); }}
+                            onLongPress={index >= category.drinks.length ? () => { setCustomCategory(category.title); setEditingIndex(index - category.drinks.length); setCustomName(item.name); setCustomPercent(String(item.percent)); setCustomShape(item.shape); } : undefined}>
                             <DrinkIcon drink={item} />
                             <Text style={[s.label, { textAlign: 'center' }]}>{item.name}</Text>
                             <Text style={s.small}>{item.percent}% water</Text>
                           </Pressable>
                         ))}
-                        <Pressable accessibilityRole="button" accessibilityLabel={`Add drink to ${category.title}`} style={[s.tile, s.addTile]} onPress={() => { setCustomCategory(category.title); setCustomName(''); setCustomPercent(''); setCustomShape(category.drinks[0].shape); }}>
+                        <Pressable accessibilityRole="button" accessibilityLabel={`Add drink to ${category.title}`} style={[s.tile, s.addTile]} onPress={() => { setCustomCategory(category.title); setEditingIndex(undefined); setCustomName(''); setCustomPercent(''); setCustomShape(category.drinks[0].shape); }}>
                           <Text style={s.addIcon}>+</Text>
                         </Pressable>
                       </View>
@@ -377,8 +392,10 @@ const s = StyleSheet.create({
   close: { fontSize: 26, color: '#65717A', paddingHorizontal: 5 },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#17171755' },
   sheet: { maxHeight: '86%', backgroundColor: '#F8F8F6', padding: 20, paddingBottom: 32, borderTopLeftRadius: 26, borderTopRightRadius: 26, gap: 12 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 9 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: '2%', rowGap: 9 },
   tile: { width: '32%', paddingVertical: 13, paddingHorizontal: 3, borderRadius: 16, backgroundColor: 'white', alignItems: 'center', gap: 4 },
+  deleteDrink: { alignItems: 'center', padding: 16, marginTop: 8 },
+  deleteDrinkText: { fontFamily: bold, fontSize: 15, color: '#AD5757' },
   formLabel: { fontFamily: bold, fontSize: 15, color: '#272727', marginTop: 20, marginBottom: 8 },
   formInput: { fontFamily: medium, fontSize: 17, color: '#171717', backgroundColor: 'white', paddingHorizontal: 15, paddingVertical: 13, borderRadius: 14 },
   iconGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
