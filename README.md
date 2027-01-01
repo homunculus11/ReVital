@@ -1,73 +1,61 @@
 # ReVital
 
-ReVital is a personal productivity app prototype for Android, built with React Native and Expo. Version **0.6.3** restores sample tasks after clearing user data and expands the healthy facts collection.
+ReVital is an Android app for organizing everyday tasks and keeping track of personal wellbeing. It brings your plans, habits, water intake, events, and goals together in a simple space.
 
-## 0.6.3 prototype
+## Download for Android
 
-- Premium black, white, and neutral gray palette
-- Josefin Sans typography
-- ReVital name and settings icon in the top bar
-- Five-day horizontal date selector, starting on the current date, with January 1, 2027 as the earliest date
-- Swipe the date wheel to scroll smoothly through dates, with each day updating as it passes the center
-- Add tasks from the centered plus button, choose a date and optionally set a time
-- Add deadlines with a due date and optional time, shown in order of earliest due date
-- Switch between daily tasks and deadlines on the Home page
-- Edit a task's date and time using the calendar and time wheels
-- Open a task's three-dot menu to edit its title or delete it
-- Long press and drag a task to reorder tasks for the selected day
-- The task menu closes when tapping outside it, changing dates, or switching pages
-- Task count is derived from the selected day's task list
-- Date selection moves with a smooth animation
-- Record mood, workout, sleep, medication, period, sex, screen time and studying in Tracker
-- View calendar history and edit previous entries in Wellbeing
-- Choose Wellbeing categories and their display order in Settings
-- Export user data as a JSON file or clear it from Settings
-- Animated bottom navigation for Home, Wellbeing, Water, and Personal
-- Log drinks with estimated water content, manual amounts, and quick serving sizes
-- Create custom drinks in any category with a name, water percentage, and icon, then hold a custom drink to edit or delete it
-- Set a daily water goal in ml or US fluid ounces and watch the animated glass fill
-- View water progress in the Wellbeing calendar
-- Use Personal to keep an event calendar and track goals to accomplish or already accomplished
-- Birthdays and holidays repeat annually, while other personal events occur once
-- Swipe through 500 randomly selected healthy facts with source links
-- Three sample daily tasks appear on startup and after clearing user data
-- Play sound effects for navigation, selections, healthy facts and water logging, with an on/off switch in Settings
-- View event markers on the Personal calendar and edit or delete goals from their menus
-- Personal entries are saved locally on the device
+[Download ReVital 1.0.0 APK](https://github.com/homunculus11/ReVital/raw/refs/tags/v1.0.0/downloads/ReVital-1.0.0.apk) (about 86 MiB). The app requires Android 7.0 or newer.
 
-Tasks and deadlines are held in memory and reset when the app restarts. Wellbeing entries, category choices, water logs, the water goal, personal events, and personal goals are stored locally. Reminders are not implemented yet.
+Download the APK on your phone, open it, and follow Android's installation prompts. You may need to allow your browser or file manager to install apps from this source.
 
-## Stack
+## What you can do
 
-- React Native with Expo SDK 58
-- TypeScript
-- Josefin Sans from Expo Google Fonts
-- Custom vector icons drawn with `react-native-svg`
+- **Plan your day.** Add, edit, complete, and reorder daily tasks. Give tasks a date and an optional time, and keep deadlines in a separate list.
+- **Track your wellbeing.** Record your mood, sleep, workouts, screen time, studying, and other optional categories. View and update your past entries in their calendars.
+- **Log drinks.** Set a water goal, record drinks in millilitres or US fluid ounces, and add your own drinks.
+- **Keep personal events and goals.** Add birthdays, holidays, and other events to a calendar. Keep separate lists for active and completed goals.
+- **Explore healthy facts.** Swipe through 500 facts, each with a source link.
+- **Control your data.** Choose visible wellbeing categories, turn sound effects on or off, export data as JSON, or clear it from Settings.
 
-## Run in Expo Go
+## Data and current limitations
 
-### Requirements
+Wellbeing entries, drink logs, preferences, events, and goals are stored locally on your device. Daily tasks and deadlines currently exist only while the app is open and reset when it restarts. Export includes the tasks currently in memory and produces an unencrypted JSON file. Three example tasks appear on startup and after clearing data.
 
-- Node.js 22.13 or newer
-- pnpm 11.25.0
-- Expo Go on an Android phone
+Reminders are not implemented yet. The healthy facts have source links, but the full collection has not completed a fact-by-fact verification. Water content figures for drinks are estimates.
 
-### Start the app
+## Development
+
+ReVital uses React Native, Expo, TypeScript, Josefin Sans, and custom SVG icons.
+
+To run the app in Expo Go, install Node.js 22.13 or newer, pnpm 11.25.0, and Expo Go on an Android phone. Run these commands from the project folder.
 
 ```powershell
-cd C:\Users\Niku\Desktop\productivity-app
 pnpm install
 pnpm start -- --go --lan
 ```
 
-Keep the Expo server running. Connect the phone and PC to the same Wi-Fi network, open Expo Go, and scan the QR code printed in the terminal. If LAN discovery does not work, stop the server with `Ctrl+C` and run:
+Connect the phone and computer to the same Wi-Fi network and scan the terminal's QR code in Expo Go.
+
+### Build a signed APK
+
+Install JDK 17 and the Android SDK, then set `JAVA_HOME` and `ANDROID_HOME`. Place the existing release keystore and its `credentials.json` in the ignored `.release-signing` folder. The JSON file must contain `storePassword`, `keyAlias`, and `keyPassword`. Keep these files private and back them up securely. The same key is required to install future updates over this release.
 
 ```powershell
-pnpm start -- --go --tunnel
+pnpm install
+pnpm exec expo prebuild --platform android --no-install
+node scripts/configure-release-signing.cjs
+cd android
+.\gradlew.bat assembleRelease
 ```
+
+The APK is written to `android/app/build/outputs/apk/release/`. A different signing key creates an incompatible update.
+Windows builds may require a shorter project path, hoisted dependencies, and a newer Ninja tool. See [Expo's Windows path troubleshooting guide](https://docs.expo.dev/troubleshooting/windows-long-paths/).
 
 ## License
 
-ReVital is available under the [PolyForm Noncommercial License 1.0.0](./LICENSE). You may use, modify, and share the app for noncommercial purposes. Commercial use is not permitted without separate permission. Preserve the required copyright notice when sharing copies.
+ReVital is available under the [PolyForm Noncommercial License 1.0.0](./LICENSE). Commercial use requires separate permission. Third-party dependencies retain their own licenses.
 
-This is source-available software, not an OSI-approved open source project, because the license restricts commercial use. The license applies to ReVital code; third-party dependencies keep their own licenses.
+## Version 1.0.0
+
+- Removed the stars around the water goal confirmation.
+- Prepared the first installable Android release.

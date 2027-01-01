@@ -168,7 +168,7 @@ export function WaterPage({ water, day, picking, close }: {
           <ActionIcon name="edit" size={12} color="#868682" />
         </Pressable>
         <Animated.View pointerEvents="none" style={{ opacity: celebration, transform: [{ scale: celebration.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }], alignItems: 'center', height: 24 }}>
-          <Text style={{ color: '#3B96D1', fontFamily: bold, fontSize: 14 }}>✦  Goal reached  ✦</Text>
+          <Text style={{ color: '#3B96D1', fontFamily: bold, fontSize: 14 }}>Goal reached</Text>
         </Animated.View>
         <Text style={s.heading}>Today’s drinks</Text>
         {!logs.length && <Text style={s.small}>Tap + to log your first drink.</Text>}
