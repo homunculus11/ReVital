@@ -141,7 +141,7 @@ const moodOptions = [
 ];
 
 const minimumTaskDate = new Date(2027, 0, 1);
-const starterTasks: Task[] = [
+const starterTasks = (): Task[] => [
   { id: 'plan-week', title: 'Plan the week ahead', completed: false, date: getDateKey(getWellbeingToday()) },
   { id: 'mindful-walk', title: 'Take a mindful walk', completed: false, date: getDateKey(getWellbeingToday()) },
   { id: 'drink-water', title: 'Drink a glass of water', completed: true, date: getDateKey(getWellbeingToday()) },
@@ -988,10 +988,10 @@ function BottomNavigation({
 
 export default function App() {
   const [generation, reset] = useState(0);
-  return <ReVital key={generation} cleared={generation > 0} onClear={() => reset(n => n + 1)} />;
+  return <ReVital key={generation} onClear={() => reset(n => n + 1)} />;
 }
 
-function ReVital({ cleared, onClear }: { cleared: boolean; onClear: () => void }) {
+function ReVital({ onClear }: { onClear: () => void }) {
   const [busy, setBusy] = useState<'export' | 'clear' | null>(null);
   const { enabled, toggle, play: sound } = useAppSounds();
   const [activeTab, setActiveTab] = useState<TabName>('home');
@@ -999,7 +999,7 @@ function ReVital({ cleared, onClear }: { cleared: boolean; onClear: () => void }
   const [settingsPage, setSettingsPage] = useState<'main' | 'wellbeing'>('main');
   const [homeSection, setHomeSection] = useState<'daily' | 'deadlines'>('daily');
   const [wellbeingSection, setWellbeingSection] = useState<'wellbeing' | 'tracker'>('wellbeing');
-  const [tasks, setTasks] = useState<Task[]>(cleared ? [] : starterTasks);
+  const [tasks, setTasks] = useState<Task[]>(starterTasks);
   const [moodEntries, setMoodEntries] = useState<WellbeingEntry>({});
   const [workoutEntries, setWorkoutEntries] = useState<WellbeingEntry>({});
   const [extraEntries, setExtraEntries] = useState<Record<ExtraKind, WellbeingEntry>>({ sleep: {}, medication: {}, period: {}, sex: {}, screenTime: {}, studying: {} });

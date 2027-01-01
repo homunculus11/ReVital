@@ -82,7 +82,7 @@ export function PersonalPage({ today, addingEvent, closeEvent }: { today: Date; 
   const [eventDate, setEventDate] = useState(today);
   const [editMonth, setEditMonth] = useState(month);
   const [dateOpen, setDateOpen] = useState(false);
-  const [factIndex, setFactIndex] = useState(0);
+  const [factIndex, setFactIndex] = useState(() => Math.floor(Math.random() * healthyFacts.length));
   const [goalTab, setGoalTab] = useState(false);
   const sound = useSound();
   // Resolve scroll ownership on the UI thread before the page can intercept a drag.
@@ -105,7 +105,11 @@ export function PersonalPage({ today, addingEvent, closeEvent }: { today: Date; 
       Animated.timing(factY, { toValue: 50 * y, duration: 140, useNativeDriver: true }),
     ]).start(({ finished }) => {
       if (!finished) { factBusy.current = false; return; }
-      setFactIndex(current => (current + direction + healthyFacts.length) % healthyFacts.length);
+      setFactIndex(current => {
+        if (healthyFacts.length < 2) return current;
+        const next = Math.floor(Math.random() * (healthyFacts.length - 1));
+        return next >= current ? next + 1 : next;
+      });
       factMotion.setValue(-0.3); factX.setValue(-12 * x); factY.setValue(-8 * y);
       Animated.parallel([
         Animated.timing(factMotion, { toValue: 0, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
