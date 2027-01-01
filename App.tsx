@@ -132,11 +132,11 @@ const moodOptions = [
   { label: 'Great', color: '#43825B', eyes: 'M7.5 9.8q1.2-2 2.4 0M14.1 9.8q1.2-2 2.4 0', mouth: 'M7.5 13.5c.9 4.7 8.1 4.7 9 0H7.5Z' },
 ];
 
-const minimumTaskDate = new Date(2027, 0, 1);
+const minimumTaskDate = new Date(1970, 0, 1);
 const starterTasks: Task[] = [
-  { id: 'plan-week', title: 'Plan the week ahead', completed: false, date: '2027-01-01' },
-  { id: 'mindful-walk', title: 'Take a mindful walk', completed: false, date: '2027-01-01' },
-  { id: 'drink-water', title: 'Drink a glass of water', completed: true, date: '2027-01-01' },
+  { id: 'plan-week', title: 'Plan the week ahead', completed: false, date: getDateKey(new Date()) },
+  { id: 'mindful-walk', title: 'Take a mindful walk', completed: false, date: getDateKey(new Date()) },
+  { id: 'drink-water', title: 'Drink a glass of water', completed: true, date: getDateKey(new Date()) },
 ];
 
 function addDays(date: Date, days: number) {
@@ -155,7 +155,7 @@ function getDateKey(date: Date) {
 function getWellbeingToday() {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return today < minimumTaskDate ? new Date(minimumTaskDate) : today;
+  return today;
 }
 
 function AppIcon({
@@ -568,7 +568,7 @@ const WheelDay = memo(function WheelDay({ day, selected, offset, onPick }: {
 
 function DateSelector({ selectedDate, onSelect }: { selectedDate: Date; onSelect: (date: Date) => void }) {
   const initialDay = useRef(Math.round((Date.UTC(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate())
-    - Date.UTC(2027, 0, 1)) / 86400000)).current;
+    - Date.UTC(minimumTaskDate.getFullYear(), minimumTaskDate.getMonth(), minimumTaskDate.getDate())) / 86400000)).current;
   const wheel = useRef<FlatList<number>>(null);
   const offset = useRef(new Animated.Value(initialDay * dayPitch)).current;
   const activeDay = useRef(initialDay);
@@ -692,6 +692,28 @@ function DurationSlider({ kind, value, onChange }: { kind: 'sleep' | 'screenTime
   );
 }
 
+function WaterSlider({ value, goal, onChange }: { value: number; goal: number; onChange: (value: number) => void }) {
+  const [width, setWidth] = useState(0);
+  const [preview, setPreview] = useState(value);
+  const max = goal * 3;
+  const fromPosition = (x: number) => {
+    const position = Math.max(0, Math.min(1, x / Math.max(width, 1)));
+    const amount = position <= 0.5 ? position * 2 * goal : goal + (position - 0.5) * 4 * goal;
+    return Math.min(max, Math.max(0, Math.round(amount / 50) * 50));
+  };
+  const pan = Gesture.Pan().runOnJS(true).activeOffsetX([-3, 3]).onUpdate(e => setPreview(fromPosition(e.x))).onEnd((e, success) => { if (success) onChange(fromPosition(e.x)); else setPreview(value); });
+  const tap = Gesture.Tap().runOnJS(true).onEnd((e, success) => { if (success) { const next = fromPosition(e.x); setPreview(next); onChange(next); } });
+  const position = preview <= goal ? preview / goal / 2 : 0.5 + (preview - goal) / (4 * goal);
+  return <View style={styles.sleepSliderContainer}>
+    <View style={styles.sleepSliderHeader}><Text style={styles.sleepSliderValue}>{Math.round(preview)} ml</Text></View>
+    <GestureDetector gesture={Gesture.Exclusive(pan, tap)}><View style={styles.sleepSliderTouch} onLayout={e => setWidth(e.nativeEvent.layout.width)} accessibilityRole="adjustable" accessibilityLabel="Water intake" accessibilityValue={{ min: 0, max, now: preview, text: `${Math.round(preview)} ml` }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={e => { const next = Math.max(0, Math.min(max, Math.round((preview + (e.nativeEvent.actionName === 'increment' ? 50 : -50)) / 50) * 50)); setPreview(next); onChange(next); }}>
+      <View pointerEvents="none" style={styles.sleepTrack}><View style={[styles.sleepTrackFill, { width: `${Math.min(1, position) * 100}%`, backgroundColor: '#5796CD' }]} /></View>
+      <View pointerEvents="none" style={[styles.sleepThumb, { left: `${Math.min(1, position) * 100}%`, backgroundColor: '#5796CD' }]} />
+    </View></GestureDetector>
+    <View style={styles.sleepSliderEnds}><Text style={styles.sleepSliderEnd}>0 ml</Text><Text style={styles.sleepSliderEnd}>{Math.round(goal)} ml</Text><Text style={styles.sleepSliderEnd}>{Math.round(max)} ml</Text></View>
+  </View>;
+}
+
 function WellbeingCard({
   kind,
   entries,
@@ -700,6 +722,7 @@ function WellbeingCard({
   section,
   waterGoal,
   waterUnit,
+  openWater,
 }: {
   kind: CategoryKind;
   entries: WellbeingEntry;
@@ -708,6 +731,7 @@ function WellbeingCard({
   section: 'wellbeing' | 'tracker';
   waterGoal: number;
   waterUnit: 'ml' | 'oz';
+  openWater: () => void;
 }) {
   const [selectedDay, setSelectedDay] = useState(() => new Date(today));
   const [editingDay, setEditingDay] = useState(false);
@@ -739,7 +763,7 @@ function WellbeingCard({
   };
 
   return (
-    <View style={styles.wellbeingCard}>
+    <Pressable style={styles.wellbeingCard} disabled={section !== 'tracker' || kind !== 'water'} onPress={openWater} accessibilityRole={section === 'tracker' && kind === 'water' ? 'button' : undefined}>
       <View style={styles.wellbeingCardHeader}>
         <View style={styles.wellbeingTitleRow}>
           <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
@@ -748,7 +772,7 @@ function WellbeingCard({
           <Text style={styles.wellbeingCardTitle}>{title}</Text>
         </View>
       </View>
-      <ExpandableSection open={canEdit && kind !== 'water'}>
+      <ExpandableSection open={canEdit && (kind !== 'water' || section === 'wellbeing')}>
       {section === 'wellbeing' && (
         <Text style={styles.wellbeingEditingDate}>
           {selectedDay.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
@@ -798,6 +822,7 @@ function WellbeingCard({
           </View>
         </>
       )}
+      {kind === 'water' && section === 'wellbeing' && <WaterSlider key={selectedKey} value={entry ?? 0} goal={waterGoal} onChange={value => onChange?.(selectedKey, value)} />}
       {(kind === 'sleep' || kind === 'screenTime') && (
         <>
           <Text style={styles.wellbeingPrompt}>{kind === 'sleep' ? 'How many hours did you sleep?' : extraCategories.screenTime.prompt}</Text>
@@ -841,7 +866,7 @@ function WellbeingCard({
       {section === 'wellbeing' && (
         <View style={styles.wellbeingHistory}>
           <View style={styles.wellbeingHistoryHeader}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Previous month for ${title}`} disabled={month.getFullYear() === 2027 && month.getMonth() === 0} onPress={() => setMonth(date => new Date(date.getFullYear(), date.getMonth() - 1, 1))} hitSlop={8}><Text style={[styles.wellbeingArrow, month.getFullYear() === 2027 && month.getMonth() === 0 && styles.calendarNavDisabled]}>‹</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Previous month for ${title}`} disabled={month.getFullYear() === 1970 && month.getMonth() === 0} onPress={() => setMonth(date => new Date(date.getFullYear(), date.getMonth() - 1, 1))} hitSlop={8}><Text style={[styles.wellbeingArrow, month.getFullYear() === 1970 && month.getMonth() === 0 && styles.calendarNavDisabled]}>‹</Text></Pressable>
             <Text style={styles.wellbeingMonth}>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel={`Next month for ${title}`} disabled={month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth()} onPress={() => setMonth(date => new Date(date.getFullYear(), date.getMonth() + 1, 1))} hitSlop={8}><Text style={[styles.wellbeingArrow, month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth() && styles.calendarNavDisabled]}>›</Text></Pressable>
           </View>
@@ -859,7 +884,7 @@ function WellbeingCard({
               const color = kind === 'water' ? waterColor : kind === 'mood' && value !== undefined ? moodOptions[value].color : kind === 'sleep' && value !== undefined ? sleepColor(value) : kind === 'screenTime' && value !== undefined ? screenTimeColor(value) : kind === 'workout' && value === 2 ? '#B56560' : kind === 'workout' && value === 0 ? '#8E8D88' : accent;
               const selected = editingDay && key === selectedKey;
               return (
-                <Pressable key={key} accessibilityRole="button" accessibilityLabel={key} accessibilityHint={selected ? 'Close entry' : 'Edit entry'} accessibilityState={{ selected, disabled: future || kind === 'water' }} disabled={future || kind === 'water'} onPress={() => goToDay(date)} style={styles.wellbeingCalendarCell}>
+                <Pressable key={key} accessibilityRole="button" accessibilityLabel={key} accessibilityHint={selected ? 'Close entry' : 'Edit entry'} accessibilityState={{ selected, disabled: future }} disabled={future} onPress={() => goToDay(date)} style={styles.wellbeingCalendarCell}>
                   <View style={styles.wellbeingCalendarDay}>
                     {(selected || recorded) && (
                       <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width={29} height={29} viewBox="0 0 29 29">
@@ -874,7 +899,7 @@ function WellbeingCard({
           </View>
         </View>
       )}
-    </View>
+    </Pressable>
   );
 }
 
@@ -985,16 +1010,16 @@ export default function App() {
   const trackScroll = useAnimatedScrollHandler(event => {
     scrollPosition.value = event.contentOffset.y;
   });
-  const [selectedDate, setSelectedDate] = useState(minimumTaskDate);
+  const [selectedDate, setSelectedDate] = useState(getWellbeingToday);
   const [taskModalMode, setTaskModalMode] = useState<'closed' | 'editor'>('closed');
   const screenRef = useRef<ComponentRef<typeof View>>(null);
   const [menu, setMenu] = useState<{ id: string; top: number; right: number } | null>(null);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editorKind, setEditorKind] = useState<'daily' | 'deadline'>('daily');
   const [taskEditorTitle, setTaskEditorTitle] = useState('');
-  const [taskEditorDate, setTaskEditorDate] = useState<Date | null>(minimumTaskDate);
+  const [taskEditorDate, setTaskEditorDate] = useState<Date | null>(getWellbeingToday);
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const [calendarMonth, setCalendarMonth] = useState(minimumTaskDate);
+  const [calendarMonth, setCalendarMonth] = useState(getWellbeingToday);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [hasTime, setHasTime] = useState(false);
   const [hour, setHour] = useState(9);
@@ -1379,12 +1404,13 @@ export default function App() {
                 {enabledCategories.length === 0 && <Text style={styles.settingsDescription}>Select categories in Settings to see them here.</Text>}
                 {enabledCategories.map(kind => {
                   const entries = kind === 'mood' ? moodEntries : kind === 'workout' ? workoutEntries : kind === 'water' ? waterEntries : extraEntries[kind];
-                  const onChange = kind === 'water' ? undefined : (date: string, value: number | null) => {
+                  const onChange = (date: string, value: number | null) => {
+                    if (kind === 'water') { water.setManualTotal(date, value ?? 0); return; }
                     if (kind === 'mood') setMoodEntries(current => updateWellbeingEntry(current, date, value));
                     else if (kind === 'workout') setWorkoutEntries(current => updateWellbeingEntry(current, date, value));
                     else setExtraEntries(current => ({ ...current, [kind]: updateWellbeingEntry(current[kind], date, value) }));
                   };
-                  return <WellbeingCard key={`${kind}-${wellbeingSection}`} section={wellbeingSection} kind={kind} entries={entries} today={wellbeingToday} onChange={onChange} waterGoal={water.data.goal} waterUnit={water.data.unit} />;
+                  return <WellbeingCard key={`${kind}-${wellbeingSection}`} section={wellbeingSection} kind={kind} entries={entries} today={wellbeingToday} onChange={onChange} waterGoal={water.data.goal} waterUnit={water.data.unit} openWater={() => setActiveTab('track')} />;
                 })}
               </>
             ) : (
@@ -1467,7 +1493,7 @@ export default function App() {
                     <ExpandableSection open={calendarOpen}>
                       <View style={styles.calendar}>
                         <View style={styles.calendarHeader}>
-                          <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Previous year' : 'Previous month'} disabled={calendarMonth.getFullYear() === 2027 && (monthPickerOpen || calendarMonth.getMonth() === 0)} onPress={() => setCalendarMonth(d => monthPickerOpen ? new Date(d.getFullYear() - 1, d.getMonth(), 1) : new Date(d.getFullYear(), d.getMonth() - 1, 1))}><Text style={[styles.calendarNav, calendarMonth.getFullYear() === 2027 && (monthPickerOpen || calendarMonth.getMonth() === 0) && styles.calendarNavDisabled]}>‹</Text></Pressable>
+                          <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Previous year' : 'Previous month'} disabled={calendarMonth.getFullYear() === 1970 && (monthPickerOpen || calendarMonth.getMonth() === 0)} onPress={() => setCalendarMonth(d => monthPickerOpen ? new Date(d.getFullYear() - 1, d.getMonth(), 1) : new Date(d.getFullYear(), d.getMonth() - 1, 1))}><Text style={[styles.calendarNav, calendarMonth.getFullYear() === 1970 && (monthPickerOpen || calendarMonth.getMonth() === 0) && styles.calendarNavDisabled]}>‹</Text></Pressable>
                           <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Show days' : 'Choose month and year'} accessibilityState={{ expanded: monthPickerOpen }} onPress={() => { if (!monthPickerOpen) setTaskEditorDate(null); setMonthPickerOpen(open => !open); }}>
                             <Text style={styles.calendarTitle}>{monthPickerOpen ? calendarMonth.getFullYear() : calendarMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}  ▾</Text>
                           </Pressable>

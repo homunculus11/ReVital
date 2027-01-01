@@ -76,7 +76,7 @@ function DrinkIcon({ drink }: { drink: Drink }) {
 }
 
 type Log = { drink: Drink; ml: number; timestamp: number };
-type WaterData = { goal: number; unit: Unit; days: Record<string, Log[]> };
+type WaterData = { goal: number; unit: Unit; days: Record<string, Log[]>; adjustments?: Record<string, number> };
 const storageKey = 'revital.water.v1';
 const initial: WaterData = { goal: 2000, unit: 'ml', days: {} };
 const waterMl = (log: Log) => log.ml * log.drink.percent / 100;
@@ -100,6 +100,19 @@ export function WaterPage({ water, day, picking, close }: {
   const total = totals[day] ?? 0;
   const fraction = total / data.goal;
   const logs = data.days[day] ?? [];
+  const celebration = useRef(new Animated.Value(0)).current;
+  const previousTotal = useRef(total);
+  useEffect(() => {
+    if (previousTotal.current < data.goal && total >= data.goal) {
+      celebration.setValue(0);
+      Animated.sequence([
+        Animated.timing(celebration, { toValue: 1, duration: 350, useNativeDriver: true }),
+        Animated.delay(1400),
+        Animated.timing(celebration, { toValue: 0, duration: 500, useNativeDriver: true }),
+      ]).start();
+    }
+    previousTotal.current = total;
+  }, [total, data.goal, celebration]);
   const format = (value: number) => display(value, data.unit) + ' ' + data.unit;
   function editVolume(value: number, nextUnit: Unit) {
     setUnit(nextUnit);
@@ -136,19 +149,22 @@ export function WaterPage({ water, day, picking, close }: {
             <Path d="M4 16.5 16.5 4a2.5 2.5 0 0 1 3.5 3.5L7.5 20 3 21Z M14.5 6l3.5 3.5" stroke="#868682" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
           </Svg>
         </Pressable>
+        <Animated.View pointerEvents="none" style={{ opacity: celebration, transform: [{ scale: celebration.interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }], alignItems: 'center', height: 24 }}>
+          <Text style={{ color: '#3B96D1', fontFamily: bold, fontSize: 14 }}>✦  Goal reached  ✦</Text>
+        </Animated.View>
         <Text style={s.heading}>Today’s drinks</Text>
         {!logs.length && <Text style={s.small}>Tap + to log your first drink.</Text>}
         {logs.map(log => (
           <View style={[s.row, s.log]} key={log.timestamp}>
             <DrinkIcon drink={log.drink} />
             <View style={{ flex: 1 }}>
-              <Text style={s.label}>{log.drink.name}</Text>
-              <Text style={s.small}>{format(log.ml)} · {new Date(log.timestamp).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</Text>
+              <Text style={s.label}>{format(log.ml)} {log.drink.name}</Text>
+              <Text style={s.small}>{new Date(log.timestamp).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</Text>
             </View>
             <Text style={s.label}>+{format(waterMl(log))}</Text>
             <Pressable hitSlop={8} accessibilityLabel={'Remove ' + log.drink.name} onPress={() => setData(prev => ({
               ...prev, days: { ...prev.days, [day]: prev.days[day].filter(item => item !== log) },
-            }))}><Text style={s.close}>×</Text></Pressable>
+            }))}><Text style={[s.close, { fontSize: 20 }]}>×</Text></Pressable>
           </View>
         ))}
       </ScrollView>
@@ -240,10 +256,21 @@ export function useWater() {
     queue.current = queue.current.then(() => AsyncStorage.setItem(storageKey, JSON.stringify(data)))
       .then(() => setFailed(false)).catch(() => setFailed(true));
   }, [data, status]);
-  const totals = useMemo(() => Object.fromEntries(Object.entries(data.days)
-    .filter(([, logs]) => logs.length)
-    .map(([day, logs]) => [day, logs.reduce((sum, log) => sum + waterMl(log), 0)])), [data.days]);
-  return { data, setData, totals, status, failed };
+  const totals = useMemo(() => {
+    const result: Record<string, number> = {};
+    for (const [day, logs] of Object.entries(data.days)) {
+      if (logs.length) result[day] = logs.reduce((sum, log) => sum + waterMl(log), 0);
+    }
+    for (const [day, adjustment] of Object.entries(data.adjustments ?? {})) result[day] = Math.max(0, (result[day] ?? 0) + adjustment);
+    return result;
+  }, [data.days, data.adjustments]);
+  function setManualTotal(day: string, value: number) {
+    setData(prev => {
+      const logged = (prev.days[day] ?? []).reduce((sum, log) => sum + waterMl(log), 0);
+      return { ...prev, adjustments: { ...prev.adjustments, [day]: value - logged } };
+    });
+  }
+  return { data, setData, totals, status, failed, setManualTotal };
 }
 
 function Glass({ fraction }: { fraction: number }) {

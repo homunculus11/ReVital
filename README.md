@@ -7,7 +7,7 @@ ReVital is a personal productivity app prototype for Android, built with React N
 - Premium black, white, and neutral gray palette
 - Josefin Sans typography
 - ReVital name and settings icon in the top bar
-- Five-day horizontal date selector, with January 1, 2027 as its minimum date
+- Five-day horizontal date selector, starting on the current date
 - Swipe the date wheel to scroll smoothly through dates, with each day updating as it passes the center
 - Add tasks from the centered plus button, choose a date and optionally set a time
 - Add deadlines with a due date and optional time, shown in order of earliest due date
