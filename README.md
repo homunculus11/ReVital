@@ -26,9 +26,11 @@ ReVital is a personal productivity app prototype for Android, built with React N
 - Create custom drinks in any category with a name, water percentage, and icon, then hold a custom drink to edit or delete it
 - Set a daily water goal in ml or US fluid ounces and watch the animated glass fill
 - View water progress in the Wellbeing calendar
-- Progress is a blank placeholder page
+- Use Personal to keep an event calendar and track goals to accomplish or already accomplished
+- Birthdays and holidays repeat annually, while other personal events occur once
+- Personal entries are saved locally on the device
 
-Tasks and deadlines are held in memory and reset when the app restarts. Wellbeing entries, category choices, water logs, and the water goal are stored locally. Reminders are not implemented yet.
+Tasks and deadlines are held in memory and reset when the app restarts. Wellbeing entries, category choices, water logs, the water goal, personal events, and personal goals are stored locally. Reminders are not implemented yet.
 
 ## Stack
 

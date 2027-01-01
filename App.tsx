@@ -1,6 +1,7 @@
 import 'react-native-gesture-handler';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WaterPage, useWater } from './Water';
+import { PersonalPage } from './Personal';
 import { useFonts } from 'expo-font';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
@@ -174,8 +175,8 @@ function AppIcon({
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       {name === 'home' && (
         <>
-          <Path d="m3.6 10.8 8.4-7 8.4 7" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
-          <Path d="M5.8 9.7v10.1h12.4V9.7M9.4 19.8v-6h5.2v6" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M3.5 10.8 12 3.8l8.5 7" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M5.8 9.7v9.8h12.4V9.7M9.5 19.5v-5.7h5v5.7" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
         </>
       )}
       {name === 'plan' && (
@@ -193,11 +194,8 @@ function AppIcon({
       )}
       {name === 'progress' && (
         <>
-          <Path d="M4.2 19.5h15.6" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
-          <Path d="M6.5 16v-4.2M12 16V7.3M17.5 16V9.9" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
-          <Circle cx="6.5" cy="10.2" r="1.1" fill={color} />
-          <Circle cx="12" cy="5.4" r="1.1" fill={color} />
-          <Circle cx="17.5" cy="8" r="1.1" fill={color} />
+          <Circle cx="12" cy="7.6" r="3.4" stroke={color} strokeWidth={strokeWidth} />
+          <Path d="M4.8 20v-1.2a7.2 7.2 0 0 1 14.4 0V20" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
         </>
       )}
       {name === 'settings' && (
@@ -916,7 +914,7 @@ function BottomNavigation({
     { name: 'home', label: 'Home' },
     { name: 'plan', label: 'Wellbeing' },
     { name: 'track', label: 'Water' },
-    { name: 'progress', label: 'Progress' },
+    { name: 'progress', label: 'Personal' },
   ];
   const sliderPosition = useRef(new Animated.Value(0)).current;
   const tabCenters = useRef<Partial<Record<TabName, number>>>({});
@@ -955,7 +953,7 @@ function BottomNavigation({
     <View style={styles.bottomNav}>
       {items.slice(0, 2).map(renderItem)}
       <View style={styles.addTaskSlot}>
-        <AddTaskButton onPress={onAddTask} label={activeTab === 'track' ? 'Add drink' : 'Add task'} />
+        <AddTaskButton onPress={onAddTask} label={activeTab === 'track' ? 'Add drink' : activeTab === 'progress' ? 'Add event' : 'Add task'} />
       </View>
       {items.slice(2).map(renderItem)}
       <Animated.View
@@ -978,6 +976,7 @@ export default function App() {
   const [extraEntries, setExtraEntries] = useState<Record<ExtraKind, WellbeingEntry>>({ sleep: {}, medication: {}, period: {}, sex: {}, screenTime: {} });
   const water = useWater();
   const [pickingDrink, setPickingDrink] = useState(false);
+  const [addingPersonalEvent, setAddingPersonalEvent] = useState(false);
   const waterEntries = water.totals;
   const [enabledCategories, setEnabledCategories] = useState<CategoryKind[]>(defaultCategories);
   const [wellbeingStorage, setWellbeingStorage] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -1424,12 +1423,12 @@ export default function App() {
         ) : activeTab === 'track' ? (
           <WaterPage water={water} day={getDateKey(wellbeingToday)} picking={pickingDrink} close={() => setPickingDrink(false)} />
         ) : (
-          <View style={styles.blankPage} />
+          <PersonalPage today={wellbeingToday} addingEvent={addingPersonalEvent} closeEvent={() => setAddingPersonalEvent(false)} />
         )}
         {!settingsOpen && <BottomNavigation
           activeTab={activeTab}
           onSelect={tab => { setMenu(null); if (tab === 'home' && activeTab !== 'home') setSelectedDate(getWellbeingToday()); setActiveTab(tab); }}
-          onAddTask={activeTab === 'track' ? () => setPickingDrink(true) : openNewTask}
+          onAddTask={activeTab === 'track' ? () => setPickingDrink(true) : activeTab === 'progress' ? () => setAddingPersonalEvent(true) : openNewTask}
         />}
         {menu && selectedMenuTask && (
           <View
