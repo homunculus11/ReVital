@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSound } from './useSoundEffect';
 import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 const units = { ml: 1, oz: 29.5735295625 };
@@ -112,6 +113,7 @@ export function WaterPage({ water, day, picking, close }: {
   const total = totals[day] ?? 0;
   const fraction = total / data.goal;
   const logs = data.days[day] ?? [];
+  const sound = useSound();
   const celebration = useRef(new Animated.Value(0)).current;
   const previousTotal = useRef(total);
   useEffect(() => {
@@ -141,10 +143,12 @@ export function WaterPage({ water, day, picking, close }: {
   function save() {
     if (!valid) return;
     if (goalMode) {
+      sound('done');
       setData(prev => ({ ...prev, goal: ml, unit }));
     } else if (drink) {
       const log = { drink, ml, timestamp: Date.now() };
       setData(prev => ({ ...prev, days: { ...prev.days, [day]: [log, ...(prev.days[day] ?? [])] } }));
+      sound('pour');
     }
     dismiss();
   }
@@ -157,7 +161,7 @@ export function WaterPage({ water, day, picking, close }: {
         </View>
         {failed && <Text style={s.notice}>Couldn’t save your changes on this device.</Text>}
         <Glass fraction={fraction} />
-        <Pressable style={s.progressRow} accessibilityRole="button" accessibilityLabel={`${format(total)} of ${format(data.goal)}. Change daily water goal`} onPress={() => { editVolume(data.goal, data.unit); setGoalMode(true); }}>
+        <Pressable style={s.progressRow} accessibilityRole="button" accessibilityLabel={`${format(total)} of ${format(data.goal)}. Change daily water goal`} onPress={() => { sound('tap'); editVolume(data.goal, data.unit); setGoalMode(true); }}>
           <Text style={s.total}>{display(total, data.unit)}<Text style={s.goal}> / {format(data.goal)}</Text></Text>
           <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
             <Path d="M4 16.5 16.5 4a2.5 2.5 0 0 1 3.5 3.5L7.5 20 3 21Z M14.5 6l3.5 3.5" stroke="#868682" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
@@ -176,9 +180,9 @@ export function WaterPage({ water, day, picking, close }: {
               <Text style={s.small}>{new Date(log.timestamp).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</Text>
             </View>
             <Text style={s.label}>+{format(waterMl(log))}</Text>
-            <Pressable hitSlop={8} accessibilityLabel={'Remove ' + log.drink.name} onPress={() => setData(prev => ({
+            <Pressable hitSlop={8} accessibilityLabel={'Remove ' + log.drink.name} onPress={() => { sound('tap'); setData(prev => ({
               ...prev, days: { ...prev.days, [day]: prev.days[day].filter(item => item !== log) },
-            }))}><Text style={[s.close, { fontSize: 20 }]}>×</Text></Pressable>
+            })); }}><Text style={[s.close, { fontSize: 20 }]}>×</Text></Pressable>
           </View>
         ))}
       </ScrollView>
@@ -201,12 +205,13 @@ export function WaterPage({ water, day, picking, close }: {
                   {customPercent.trim() !== '' && (!Number.isFinite(customPercentValue) || customPercentValue < 0 || customPercentValue > 100) && <Text accessibilityRole="alert" style={s.volumeError}>Enter a percentage from 0 to 100.</Text>}
                   <Text style={s.formLabel}>Choose an icon</Text>
                   <View style={s.iconGrid}>{iconChoices.map(shape => (
-                    <Pressable key={shape} accessibilityRole="radio" accessibilityLabel={iconLabels[shape]} accessibilityState={{ selected: customShape === shape }} onPress={() => setCustomShape(shape)} style={[s.iconChoice, customShape === shape && s.iconSelected]}>
+                    <Pressable key={shape} accessibilityRole="radio" accessibilityLabel={iconLabels[shape]} accessibilityState={{ selected: customShape === shape }} onPress={() => { sound('tick'); setCustomShape(shape); }} style={[s.iconChoice, customShape === shape && s.iconSelected]}>
                       <DrinkIcon drink={{ name: '', percent: 100, color: '#606A70', shape }} />
                     </Pressable>
                   ))}</View>
                   <Pressable disabled={!customValid} style={[s.save, !customValid && { opacity: 0.4 }]} onPress={() => {
                     if (!customValid) return;
+                    sound('done');
                     const item: Drink = { name: customName.trim(), percent: customPercentValue, shape: customShape, color: editingIndex === undefined ? '#637F91' : (data.customDrinks?.[customCategory]?.[editingIndex]?.color ?? '#637F91') };
                     setData(prev => {
                       const existing = prev.customDrinks?.[customCategory] ?? [];
@@ -217,7 +222,7 @@ export function WaterPage({ water, day, picking, close }: {
                     setEditingIndex(undefined);
                   }}><Text style={[s.deleteDrinkText, s.white]}>Save drink</Text></Pressable>
                   {editingIndex !== undefined && <Pressable accessibilityRole="button" style={s.deleteDrink} onPress={() => {
-                    const category = customCategory;
+                    sound('tap'); const category = customCategory;
                     const index = editingIndex;
                     setData(prev => ({ ...prev, customDrinks: { ...prev.customDrinks, [category]: (prev.customDrinks?.[category] ?? []).filter((_, i) => i !== index) } }));
                     setCustomCategory(undefined);
@@ -231,7 +236,7 @@ export function WaterPage({ water, day, picking, close }: {
                   <View style={s.row}>
                     {(Object.keys(units) as Unit[]).map(u => (
                       <Pressable key={u} style={[s.chip, unit === u && s.active]} onPress={() => {
-                        if (valid) editVolume(ml, u);
+                        sound('tap'); if (valid) editVolume(ml, u);
                         else setUnit(u);
                       }}><Text style={[s.label, { color: '#222222' }, unit === u && s.white]}>{u}</Text></Pressable>
                     ))}
@@ -240,7 +245,7 @@ export function WaterPage({ water, day, picking, close }: {
                     <Text style={s.presetHeading}>QUICK AMOUNTS</Text>
                     <View style={s.presetRow}>
                       {[200, 400, 600].map(size => (
-                        <Pressable key={size} accessibilityRole="button" accessibilityLabel={`Set amount to ${display(size, unit)} ${unit}`} onPress={() => editVolume(size, unit)} style={s.presetButton}>
+                        <Pressable key={size} accessibilityRole="button" accessibilityLabel={`Set amount to ${display(size, unit)} ${unit}`} onPress={() => { sound('tick'); editVolume(size, unit); }} style={s.presetButton}>
                           <Text style={s.presetText}>{display(size, unit)} {unit}</Text>
                         </Pressable>
                       ))}
@@ -261,14 +266,14 @@ export function WaterPage({ water, day, picking, close }: {
                       <View style={s.grid}>
                         {[...category.drinks, ...(data.customDrinks?.[category.title] ?? [])].map((item, index) => (
                           <Pressable key={`${item.name}-${index}`} style={({ pressed }) => [s.tile, pressed && { opacity: 0.5 }]}
-                            onPress={() => { setUnit(data.unit); setExactMl(undefined); setAmount(''); setDrink(item); }}
-                            onLongPress={index >= category.drinks.length ? () => { setCustomCategory(category.title); setEditingIndex(index - category.drinks.length); setCustomName(item.name); setCustomPercent(String(item.percent)); setCustomShape(item.shape); } : undefined}>
+                            onPress={() => { sound('tap'); setUnit(data.unit); setExactMl(undefined); setAmount(''); setDrink(item); }}
+                            onLongPress={index >= category.drinks.length ? () => { sound('tap'); setCustomCategory(category.title); setEditingIndex(index - category.drinks.length); setCustomName(item.name); setCustomPercent(String(item.percent)); setCustomShape(item.shape); } : undefined}>
                             <DrinkIcon drink={item} />
                             <Text style={[s.label, { textAlign: 'center' }]}>{item.name}</Text>
                             <Text style={s.small}>{item.percent}% water</Text>
                           </Pressable>
                         ))}
-                        <Pressable accessibilityRole="button" accessibilityLabel={`Add drink to ${category.title}`} style={[s.tile, s.addTile]} onPress={() => { setCustomCategory(category.title); setEditingIndex(undefined); setCustomName(''); setCustomPercent(''); setCustomShape(category.drinks[0].shape); }}>
+                        <Pressable accessibilityRole="button" accessibilityLabel={`Add drink to ${category.title}`} style={[s.tile, s.addTile]} onPress={() => { sound('tap'); setCustomCategory(category.title); setEditingIndex(undefined); setCustomName(''); setCustomPercent(''); setCustomShape(category.drinks[0].shape); }}>
                           <Text style={s.addIcon}>+</Text>
                         </Pressable>
                       </View>

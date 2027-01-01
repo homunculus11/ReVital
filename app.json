@@ -2,13 +2,20 @@
   "expo": {
     "name": "ReVital",
     "slug": "revital",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "android": {
       "package": "com.revital.productivity",
-      "versionCode": 15
-    }
+      "versionCode": 16
+    },
+    "plugins": [
+      ["expo-audio", {
+        "microphonePermission": false,
+        "recordAudioAndroid": false,
+        "enableBackgroundPlayback": false
+      }]
+    ]
   }
 }

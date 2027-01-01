@@ -1,4 +1,5 @@
 import 'react-native-gesture-handler';
+import { SoundContext, useAppSounds, useSound } from './useSoundEffect';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WaterPage, useWater } from './Water';
 import { PersonalPage } from './Personal';
@@ -25,6 +26,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  Switch,
   StatusBar,
   StyleSheet,
   Text,
@@ -307,6 +309,9 @@ function TimeCheck({ checked, onToggle }: { checked: boolean; onToggle: () => vo
 }
 
 function TimeWheel({ value, count, label, onChange }: { value: number; count: number; label: string; onChange: (value: number) => void }) {
+  const sound = useSound();
+  const interacted = useRef(false);
+  const lastValue = useRef(value);
   const initialIndex = useRef(count * 50 + value).current;
   const offset = useRef(new Animated.Value(initialIndex * 36)).current;
   const list = useRef<FlatList<number>>(null);
@@ -324,13 +329,18 @@ function TimeWheel({ value, count, label, onChange }: { value: number; count: nu
       decelerationRate="fast"
       nestedScrollEnabled
       getItemLayout={(_, index) => ({ length: 36, offset: 36 * index, index })}
+      onScrollBeginDrag={() => { interacted.current = true; }}
       initialScrollIndex={initialIndex}
       scrollEventThrottle={16}
       onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: offset } } }], {
         useNativeDriver: true,
         listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
           const index = Math.round(event.nativeEvent.contentOffset.y / 36);
-          onChange(((index % count) + count) % count);
+          const next = ((index % count) + count) % count;
+          if (next === lastValue.current) return;
+          lastValue.current = next;
+          if (interacted.current) sound('tick');
+          onChange(next);
         },
       })}
       onMomentumScrollEnd={event => {
@@ -567,6 +577,8 @@ const WheelDay = memo(function WheelDay({ day, selected, offset, onPick }: {
 });
 
 function DateSelector({ selectedDate, onSelect }: { selectedDate: Date; onSelect: (date: Date) => void }) {
+  const sound = useSound();
+  const interacted = useRef(false);
   const initialDay = useRef(Math.round((Date.UTC(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate())
     - Date.UTC(minimumTaskDate.getFullYear(), minimumTaskDate.getMonth(), minimumTaskDate.getDate())) / 86400000)).current;
   const wheel = useRef<FlatList<number>>(null);
@@ -580,12 +592,14 @@ function DateSelector({ selectedDate, onSelect }: { selectedDate: Date; onSelect
       const day = Math.max(0, Math.round(event.nativeEvent.contentOffset.x / dayPitch));
       if (day !== activeDay.current) {
         activeDay.current = day;
+        if (interacted.current) sound('tick');
         onSelect(addDays(minimumTaskDate, day));
       }
     },
-  }), [offset, onSelect]);
+  }), [offset, onSelect, sound]);
 
   const goTo = useCallback((day: number) => {
+    interacted.current = true;
     wheel.current?.scrollToOffset({ offset: Math.max(0, day) * dayPitch, animated: true });
   }, []);
   const arrow = (direction: number) => (
@@ -613,6 +627,7 @@ function DateSelector({ selectedDate, onSelect }: { selectedDate: Date; onSelect
           snapToInterval={dayPitch} decelerationRate="fast" bounces={false}
           scrollEventThrottle={16}
           onEndReachedThreshold={3} onEndReached={() => setDayCount(count => count + 366)}
+          onScrollBeginDrag={() => { interacted.current = true; }}
           onScroll={followScroll}
           renderItem={({ item: day }) => {
             return <WheelDay day={day} selected={day === activeDay.current} offset={offset} onPick={goTo} />;
@@ -734,6 +749,7 @@ function WellbeingCard({
   waterUnit: 'ml' | 'oz';
   openWater: () => void;
 }) {
+  const sound = useSound();
   const [selectedDay, setSelectedDay] = useState(() => new Date(today));
   const [editingDay, setEditingDay] = useState(false);
   const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
@@ -748,6 +764,7 @@ function WellbeingCard({
   const accent = kind === 'mood' ? (accentEntry === undefined ? '#5987AC' : moodOptions[accentEntry].color) : kind === 'sleep' && accentEntry !== undefined ? sleepColor(accentEntry) : kind === 'workout' ? '#D78345' : kind === 'water' ? '#5796CD' : extra!.color;
   const goToDay = (date: Date) => {
     if (date < minimumTaskDate || getDateKey(date) > todayKey) return;
+    sound('tick');
     if (editingDay && getDateKey(date) === getDateKey(selectedDay)) {
       setEditingDay(false);
       return;
@@ -867,9 +884,9 @@ function WellbeingCard({
       {section === 'wellbeing' && (
         <View style={styles.wellbeingHistory}>
           <View style={styles.wellbeingHistoryHeader}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Previous month for ${title}`} disabled={month.getFullYear() === 2027 && month.getMonth() === 0} onPress={() => setMonth(date => new Date(date.getFullYear(), date.getMonth() - 1, 1))} hitSlop={8}><Text style={[styles.wellbeingArrow, month.getFullYear() === 2027 && month.getMonth() === 0 && styles.calendarNavDisabled]}>‹</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Previous month for ${title}`} disabled={month.getFullYear() === 2027 && month.getMonth() === 0} onPress={() => { sound('tick'); setMonth(date => new Date(date.getFullYear(), date.getMonth() - 1, 1)); }} hitSlop={8}><Text style={[styles.wellbeingArrow, month.getFullYear() === 2027 && month.getMonth() === 0 && styles.calendarNavDisabled]}>‹</Text></Pressable>
             <Text style={styles.wellbeingMonth}>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Next month for ${title}`} disabled={month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth()} onPress={() => setMonth(date => new Date(date.getFullYear(), date.getMonth() + 1, 1))} hitSlop={8}><Text style={[styles.wellbeingArrow, month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth() && styles.calendarNavDisabled]}>›</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Next month for ${title}`} disabled={month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth()} onPress={() => { sound('tick'); setMonth(date => new Date(date.getFullYear(), date.getMonth() + 1, 1)); }} hitSlop={8}><Text style={[styles.wellbeingArrow, month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth() && styles.calendarNavDisabled]}>›</Text></Pressable>
           </View>
           <View style={styles.calendarGrid}>
             {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, index) => <Text key={index} style={styles.wellbeingWeekday}>{day}</Text>)}
@@ -968,6 +985,7 @@ function BottomNavigation({
 }
 
 export default function App() {
+  const { enabled, toggle, play: sound } = useAppSounds();
   const [activeTab, setActiveTab] = useState<TabName>('home');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsPage, setSettingsPage] = useState<'main' | 'wellbeing'>('main');
@@ -1125,6 +1143,7 @@ export default function App() {
   };
 
   const openTaskMenu = (id: string, button: ComponentRef<typeof Pressable>) => {
+    sound('tap');
     if (menu?.id === id) {
       setMenu(null);
       return;
@@ -1144,6 +1163,7 @@ export default function App() {
 
   const editSelectedTask = () => {
     if (!selectedMenuTask) return;
+    sound('tap');
     setEditorKind(selectedMenuTask.kind === 'deadline' ? 'deadline' : 'daily');
     setEditingTaskId(selectedMenuTask.id);
     setTaskEditorTitle(selectedMenuTask.title);
@@ -1164,6 +1184,7 @@ export default function App() {
   const saveTask = () => {
     const title = taskEditorTitle.trim();
     if (!title || !taskEditorDate) return;
+    sound('done');
     const time = hasTime ? `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` : undefined;
     if (editingTaskId) {
       setTasks((currentTasks) => currentTasks.map((task) => task.id === editingTaskId ? { ...task, title, date: getDateKey(taskEditorDate), time } : task));
@@ -1178,11 +1199,13 @@ export default function App() {
   };
 
   const deleteTask = (taskId: string) => {
+    sound('tap');
     setTasks((currentTasks) => currentTasks.filter((task) => task.id !== taskId));
     setMenu(null);
   };
 
   const toggleTaskCompleted = (taskId: string) => {
+    sound(tasks.find(task => task.id === taskId)?.completed ? 'tap' : 'done');
     setTasks((currentTasks) => currentTasks.map((task) =>
       task.id === taskId ? { ...task, completed: !task.completed } : task,
     ));
@@ -1199,6 +1222,7 @@ export default function App() {
 
   const finishTaskDrop = useCallback((ids: string[] | null) => {
     if (!ids) return;
+    sound('tap');
     setTasks(current => {
       const byId = new Map(current.map(task => [task.id, task]));
       if (ids.some(id => !byId.has(id))) return current;
@@ -1206,7 +1230,7 @@ export default function App() {
       let index = 0;
       return current.map(task => moved.has(task.id) ? byId.get(ids[index++])! : task);
     });
-  }, []);
+  }, [sound]);
 
   if (!fontsLoaded) {
     return <View style={styles.loadingScreen} />;
@@ -1214,6 +1238,7 @@ export default function App() {
 
   return (
     <GestureHandlerRootView style={styles.gestureRoot}>
+    <SoundContext.Provider value={sound}>
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" />
       <View ref={screenRef} collapsable={false} style={styles.screen} onTouchStart={menu ? () => setMenu(null) : undefined}>
@@ -1229,7 +1254,7 @@ export default function App() {
             <Text style={styles.brandName}>{settingsOpen ? (settingsPage === 'wellbeing' ? 'Wellbeing' : 'Settings') : 'ReVital'}</Text>
           </View>
           {!settingsOpen && (
-            <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => { setMenu(null); setSettingsPage('main'); setSettingsOpen(true); }} style={styles.settingsButton}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => { sound('tap'); setMenu(null); setSettingsPage('main'); setSettingsOpen(true); }} style={styles.settingsButton}>
               <AppIcon name="settings" size={21} />
             </Pressable>
           )}
@@ -1239,7 +1264,7 @@ export default function App() {
           <ScrollView contentContainerStyle={styles.settingsContent} showsVerticalScrollIndicator={false}>
             {settingsPage === 'main' ? (
               <View style={styles.settingsList}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Wellbeing settings" onPress={() => setSettingsPage('wellbeing')} style={[styles.settingsRow, styles.settingsRowLast]}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Wellbeing settings" onPress={() => { sound('tap'); setSettingsPage('wellbeing'); }} style={styles.settingsRow}>
                   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
                     <Path d={categoryIcons.mood} stroke="#5987AC" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                   </Svg>
@@ -1248,6 +1273,14 @@ export default function App() {
                     <Path d="m9 5 7 7-7 7" stroke="#888782" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                   </Svg>
                 </Pressable>
+                <View style={[styles.settingsRow, styles.settingsRowLast]}>
+                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+                    <Path d="M3 9h4l5-4v14l-5-4H3z M16 9q3 3 0 6 M19 6q6 6 0 12" stroke="#666661" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
+                  </Svg>
+                  <Text style={styles.settingsCategory}>Sound effects</Text>
+                  <Switch accessibilityLabel="Sound effects" disabled={enabled === undefined} value={enabled ?? true}
+                    trackColor={{ true: ink }} thumbColor="#fff" onValueChange={toggle} />
+                </View>
               </View>
             ) : (
               <>
@@ -1267,7 +1300,7 @@ export default function App() {
                         accessibilityLabel={details.title}
                         accessibilityHint={checked ? 'Double tap to hide.' : 'Double tap to add to the end.'}
                         accessibilityState={{ checked }}
-                        onPress={() => setEnabledCategories(current => current.includes(kind) ? current.filter(item => item !== kind) : [...current, kind])}
+                        onPress={() => { sound('tap'); setEnabledCategories(current => current.includes(kind) ? current.filter(item => item !== kind) : [...current, kind]); }}
                         style={[styles.settingsRow, index === allCategories.length - 1 && styles.settingsRowLast]}
                       >
                         <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
@@ -1310,7 +1343,7 @@ export default function App() {
                   key={section.id}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: homeSection === section.id }}
-                  onPress={() => { setMenu(null); setHomeSection(section.id); }}
+                  onPress={() => { if (homeSection !== section.id) sound('tap'); setMenu(null); setHomeSection(section.id); }}
                   style={[styles.homeSection, homeSection === section.id && styles.homeSectionSelected]}
                 >
                   <Text style={[styles.homeSectionText, homeSection === section.id && styles.homeSectionTextSelected]}>{section.label}</Text>
@@ -1400,7 +1433,7 @@ export default function App() {
             <Text style={styles.wellbeingHeading}>{wellbeingSection === 'wellbeing' ? 'Wellbeing' : 'Tracker'}</Text>
             <View style={styles.homeSections} accessibilityRole="tablist">
               {([{ id: 'wellbeing', label: 'Wellbeing' }, { id: 'tracker', label: 'Tracker' }] as const).map(section => (
-                <Pressable key={section.id} accessibilityRole="tab" accessibilityState={{ selected: wellbeingSection === section.id }} onPress={() => setWellbeingSection(section.id)} style={[styles.homeSection, wellbeingSection === section.id && styles.homeSectionSelected]}>
+                <Pressable key={section.id} accessibilityRole="tab" accessibilityState={{ selected: wellbeingSection === section.id }} onPress={() => { if (wellbeingSection !== section.id) sound('tap'); setWellbeingSection(section.id); }} style={[styles.homeSection, wellbeingSection === section.id && styles.homeSectionSelected]}>
                   <Text style={[styles.homeSectionText, wellbeingSection === section.id && styles.homeSectionTextSelected]}>{section.label}</Text>
                 </Pressable>
               ))}
@@ -1412,12 +1445,13 @@ export default function App() {
                 {enabledCategories.map(kind => {
                   const entries = kind === 'mood' ? moodEntries : kind === 'workout' ? workoutEntries : kind === 'water' ? waterEntries : extraEntries[kind];
                   const onChange = (date: string, value: number | null) => {
+                    sound('tap');
                     if (kind === 'water') { water.setManualTotal(date, value ?? 0); return; }
                     if (kind === 'mood') setMoodEntries(current => updateWellbeingEntry(current, date, value));
                     else if (kind === 'workout') setWorkoutEntries(current => updateWellbeingEntry(current, date, value));
                     else setExtraEntries(current => ({ ...current, [kind]: updateWellbeingEntry(current[kind], date, value) }));
                   };
-                  return <WellbeingCard key={`${kind}-${wellbeingSection}`} section={wellbeingSection} kind={kind} entries={entries} today={wellbeingToday} onChange={onChange} waterGoal={water.data.goal} waterUnit={water.data.unit} openWater={() => setActiveTab('track')} />;
+                  return <WellbeingCard key={`${kind}-${wellbeingSection}`} section={wellbeingSection} kind={kind} entries={entries} today={wellbeingToday} onChange={onChange} waterGoal={water.data.goal} waterUnit={water.data.unit} openWater={() => { sound('tap'); setActiveTab('track'); }} />;
                 })}
               </>
             ) : (
@@ -1431,8 +1465,13 @@ export default function App() {
         )}
         {!settingsOpen && <BottomNavigation
           activeTab={activeTab}
-          onSelect={tab => { setMenu(null); if (tab === 'home' && activeTab !== 'home') setSelectedDate(getWellbeingToday()); setActiveTab(tab); }}
-          onAddTask={activeTab === 'track' ? () => setPickingDrink(true) : activeTab === 'progress' ? () => setAddingPersonalEvent(true) : openNewTask}
+          onSelect={tab => { if (tab !== activeTab) sound('tap'); setMenu(null); if (tab === 'home' && activeTab !== 'home') setSelectedDate(getWellbeingToday()); setActiveTab(tab); }}
+          onAddTask={() => {
+            sound('tap');
+            if (activeTab === 'track') setPickingDrink(true);
+            else if (activeTab === 'progress') setAddingPersonalEvent(true);
+            else openNewTask();
+          }}
         />}
         {menu && selectedMenuTask && (
           <View
@@ -1493,18 +1532,18 @@ export default function App() {
                       placeholderTextColor="#A5A49F"
                       style={styles.taskInput}
                     />
-                    <Pressable style={styles.taskDatePicker} onPress={() => { Keyboard.dismiss(); setCalendarOpen(open => !open); }} accessibilityRole="button" accessibilityState={{ expanded: calendarOpen }}>
+                    <Pressable style={styles.taskDatePicker} onPress={() => { sound('tap'); Keyboard.dismiss(); setCalendarOpen(open => !open); }} accessibilityRole="button" accessibilityState={{ expanded: calendarOpen }}>
                       <Text style={styles.taskDateLabel}>Date</Text>
                       <Text style={styles.taskDateValue}>{taskEditorDate ? taskEditorDate.toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' }) : 'Select a date'}  ▾</Text>
                     </Pressable>
                     <ExpandableSection open={calendarOpen}>
                       <View style={styles.calendar}>
                         <View style={styles.calendarHeader}>
-                          <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Previous year' : 'Previous month'} disabled={calendarMonth.getFullYear() === 2027 && (monthPickerOpen || calendarMonth.getMonth() === 0)} onPress={() => setCalendarMonth(d => monthPickerOpen ? new Date(d.getFullYear() - 1, d.getMonth(), 1) : new Date(d.getFullYear(), d.getMonth() - 1, 1))}><Text style={[styles.calendarNav, calendarMonth.getFullYear() === 2027 && (monthPickerOpen || calendarMonth.getMonth() === 0) && styles.calendarNavDisabled]}>‹</Text></Pressable>
-                          <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Show days' : 'Choose month and year'} accessibilityState={{ expanded: monthPickerOpen }} onPress={() => { if (!monthPickerOpen) setTaskEditorDate(null); setMonthPickerOpen(open => !open); }}>
+                          <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Previous year' : 'Previous month'} disabled={calendarMonth.getFullYear() === 2027 && (monthPickerOpen || calendarMonth.getMonth() === 0)} onPress={() => { sound('tick'); setCalendarMonth(d => monthPickerOpen ? new Date(d.getFullYear() - 1, d.getMonth(), 1) : new Date(d.getFullYear(), d.getMonth() - 1, 1)); }}><Text style={[styles.calendarNav, calendarMonth.getFullYear() === 2027 && (monthPickerOpen || calendarMonth.getMonth() === 0) && styles.calendarNavDisabled]}>‹</Text></Pressable>
+                          <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Show days' : 'Choose month and year'} accessibilityState={{ expanded: monthPickerOpen }} onPress={() => { sound('tap'); if (!monthPickerOpen) setTaskEditorDate(null); setMonthPickerOpen(open => !open); }}>
                             <Text style={styles.calendarTitle}>{monthPickerOpen ? calendarMonth.getFullYear() : calendarMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}  ▾</Text>
                           </Pressable>
-                          <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Next year' : 'Next month'} onPress={() => setCalendarMonth(d => monthPickerOpen ? new Date(d.getFullYear() + 1, d.getMonth(), 1) : new Date(d.getFullYear(), d.getMonth() + 1, 1))}><Text style={styles.calendarNav}>›</Text></Pressable>
+                          <Pressable accessibilityRole="button" accessibilityLabel={monthPickerOpen ? 'Next year' : 'Next month'} onPress={() => { sound('tick'); setCalendarMonth(d => monthPickerOpen ? new Date(d.getFullYear() + 1, d.getMonth(), 1) : new Date(d.getFullYear(), d.getMonth() + 1, 1)); }}><Text style={styles.calendarNav}>›</Text></Pressable>
                         </View>
                         {monthPickerOpen ? (
                           <View style={styles.monthGrid}>
@@ -1512,7 +1551,7 @@ export default function App() {
                               const selected = month === calendarMonth.getMonth();
                               const label = new Date(calendarMonth.getFullYear(), month, 1).toLocaleDateString(undefined, { month: 'short' });
                               return (
-                                <Pressable key={month} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} style={styles.monthCell} onPress={() => { setCalendarMonth(new Date(calendarMonth.getFullYear(), month, 1)); setMonthPickerOpen(false); }}>
+                                <Pressable key={month} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} style={styles.monthCell} onPress={() => { sound('tap'); setCalendarMonth(new Date(calendarMonth.getFullYear(), month, 1)); setMonthPickerOpen(false); }}>
                                   <View style={[styles.monthChoice, selected && styles.monthChoiceSelected]}>
                                     <Text style={[styles.monthText, selected && styles.monthTextSelected]}>{label}</Text>
                                   </View>
@@ -1528,7 +1567,7 @@ export default function App() {
                             const date = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), index + 1);
                             const selected = taskEditorDate !== null && getDateKey(date) === getDateKey(taskEditorDate);
                             return (
-                              <Pressable key={index} accessibilityRole="button" accessibilityLabel={getDateKey(date)} accessibilityState={{ selected }} onPress={() => setTaskEditorDate(date)} style={styles.calendarCell}>
+                              <Pressable key={index} accessibilityRole="button" accessibilityLabel={getDateKey(date)} accessibilityState={{ selected }} onPress={() => { sound('tick'); setTaskEditorDate(date); }} style={styles.calendarCell}>
                                 <View style={styles.calendarDay}>
                                   {selected && (
                                     <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width={28} height={28} viewBox="0 0 28 28">
@@ -1544,7 +1583,7 @@ export default function App() {
                         )}
                         {!monthPickerOpen && taskEditorDate && <View style={styles.timeSection}>
                           <TimeCheck checked={hasTime} onToggle={() => {
-                            if (!hasTime && !timeHasBeenSet.current) {
+                            sound('tap'); if (!hasTime && !timeHasBeenSet.current) {
                               setHour((new Date().getHours() + 1) % 24);
                               setMinute(0);
                               timeHasBeenSet.current = true;
@@ -1579,6 +1618,7 @@ export default function App() {
         </Modal>
       </View>
     </SafeAreaView>
+    </SoundContext.Provider>
     </GestureHandlerRootView>
   );
 }

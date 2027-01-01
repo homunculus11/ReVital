@@ -1,8 +1,8 @@
 # ReVital
 
-ReVital is a personal productivity app prototype for Android, built with React Native and Expo. Version **0.5.0** adds the Personal page, a Studying tracker, and healthy facts.
+ReVital is a personal productivity app prototype for Android, built with React Native and Expo. Version **0.6.0** adds sound effects and refinements to the Personal page.
 
-## 0.5.0 prototype
+## 0.6.0 prototype
 
 - Premium black, white, and neutral gray palette
 - Josefin Sans typography
@@ -29,6 +29,8 @@ ReVital is a personal productivity app prototype for Android, built with React N
 - Use Personal to keep an event calendar and track goals to accomplish or already accomplished
 - Birthdays and holidays repeat annually, while other personal events occur once
 - Swipe through 250 healthy facts with source links
+- Play sound effects for navigation, selections, healthy facts and water logging, with an on/off switch in Settings
+- View event markers on the Personal calendar and edit or delete goals from their menus
 - Personal entries are saved locally on the device
 
 Tasks and deadlines are held in memory and reset when the app restarts. Wellbeing entries, category choices, water logs, the water goal, personal events, and personal goals are stored locally. Reminders are not implemented yet.

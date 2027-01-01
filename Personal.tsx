@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Animated, Dimensions, Easing, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Gesture, GestureDetector, NativeViewGestureHandler } from 'react-native-gesture-handler';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { useSound } from './useSoundEffect';
 import { healthyFacts } from './healthyFacts';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -34,12 +35,13 @@ function Icon({ kind, size = 22 }: { kind: EventKind; size?: number }) {
   return <Svg width={size} height={size} viewBox="0 0 24 24" fill="none"><Path d={icons[kind]} stroke={kindColor[kind]} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" /></Svg>;
 }
 function Calendar({ month, setMonth, selected, setSelected, events, minimum }: { month: Date; setMonth: (d: Date) => void; selected: Date; setSelected: (d: Date) => void; events?: PersonalEvent[]; minimum?: Date }) {
+  const sound = useSound();
   const canPrevious = !minimum || month.getFullYear() > minimum.getFullYear() || (month.getFullYear() === minimum.getFullYear() && month.getMonth() > minimum.getMonth());
   return <View>
     <View style={s.calendarHeader}>
-      <Pressable disabled={!canPrevious} accessibilityLabel="Previous month" onPress={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><Text style={[s.arrow, !canPrevious && { opacity: 0.25 }]}>‹</Text></Pressable>
+      <Pressable disabled={!canPrevious} accessibilityLabel="Previous month" onPress={() => { sound('tick'); setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1)); }}><Text style={[s.arrow, !canPrevious && { opacity: 0.25 }]}>‹</Text></Pressable>
       <Text style={s.month}>{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</Text>
-      <Pressable accessibilityLabel="Next month" onPress={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><Text style={s.arrow}>›</Text></Pressable>
+      <Pressable accessibilityLabel="Next month" onPress={() => { sound('tick'); setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1)); }}><Text style={s.arrow}>›</Text></Pressable>
     </View>
     <View style={s.calendarGrid}>
       {['S','M','T','W','T','F','S'].map((d, i) => <Text key={i} style={s.weekday}>{d}</Text>)}
@@ -50,7 +52,7 @@ function Calendar({ month, setMonth, selected, setSelected, events, minimum }: {
         const disabled = !!minimum && date < minimum;
         const dayEvents = events?.filter(e => occurs(e, date)) ?? [];
         const displayedKinds = [...new Set(dayEvents.map(event => event.kind))].slice(0, 3);
-        return <Pressable key={i} disabled={disabled} accessibilityRole="button" accessibilityLabel={`${key(date)}${dayEvents.length ? `, ${dayEvents.length} ${dayEvents.length === 1 ? 'event' : 'events'}` : ''}`} accessibilityState={{ selected: chosen, disabled }} onPress={() => setSelected(date)} style={s.cell}>
+        return <Pressable key={i} disabled={disabled} accessibilityRole="button" accessibilityLabel={`${key(date)}${dayEvents.length ? `, ${dayEvents.length} ${dayEvents.length === 1 ? 'event' : 'events'}` : ''}`} accessibilityState={{ selected: chosen, disabled }} onPress={() => { sound('tick'); setSelected(date); }} style={s.cell}>
           <View style={s.day}>{chosen && <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width={30} height={30} viewBox="0 0 30 30"><Circle cx={15} cy={15} r={events ? 13.5 : 15} fill={events ? "none" : "#171717"} stroke={events ? "#171717" : "none"} strokeWidth={1.7} /></Svg>}<Text style={[s.dayText, chosen && !events && { color: 'white' }, disabled && { opacity: 0.25 }]}>{i + 1}</Text></View>
           {events && displayedKinds.length > 0 && <View style={s.eventMarkers}>{displayedKinds.map(kind => <Icon key={kind} kind={kind} size={11} />)}{dayEvents.length > 3 && <Text style={s.eventMore}>+</Text>}</View>}
         </Pressable>;
@@ -81,7 +83,12 @@ export function PersonalPage({ today, addingEvent, closeEvent }: { today: Date; 
   const [dateOpen, setDateOpen] = useState(false);
   const [factIndex, setFactIndex] = useState(0);
   const [goalTab, setGoalTab] = useState(false);
-  const [scrollingGoals, setScrollingGoals] = useState(false);
+  const sound = useSound();
+  // Resolve scroll ownership on the UI thread before the page can intercept a drag.
+  const pageScroll = useMemo(() => Gesture.Native(), []);
+  const goalsScroll = useMemo(() => Gesture.Native()
+    .disallowInterruption(true)
+    .blocksExternalGesture(pageScroll), [pageScroll]);
   const [goalMenu, setGoalMenu] = useState<{ goal: Goal; x: number; y: number }>();
   const factMotion = useRef(new Animated.Value(0)).current;
   const factX = useRef(new Animated.Value(0)).current;
@@ -90,6 +97,7 @@ export function PersonalPage({ today, addingEvent, closeEvent }: { today: Date; 
   const changeFact = (direction: number, x: number, y: number) => {
     if (factBusy.current) return;
     factBusy.current = true;
+    sound('swipe');
     Animated.parallel([
       Animated.timing(factMotion, { toValue: 1, duration: 140, easing: Easing.in(Easing.quad), useNativeDriver: true }),
       Animated.timing(factX, { toValue: 75 * x, duration: 140, useNativeDriver: true }),
@@ -105,7 +113,7 @@ export function PersonalPage({ today, addingEvent, closeEvent }: { today: Date; 
       ]).start(() => { factBusy.current = false; });
     });
   };
-  const factGesture = Gesture.Pan().runOnJS(true).activeOffsetX([-20, 20]).activeOffsetY([-20, 20]).onUpdate(event => { if (!factBusy.current) { factX.setValue(event.translationX * 0.5); factY.setValue(event.translationY * 0.5); } }).onEnd(event => {
+  const factGesture = Gesture.Pan().blocksExternalGesture(pageScroll).runOnJS(true).minDistance(20).onUpdate(event => { if (!factBusy.current) { factX.setValue(event.translationX * 0.5); factY.setValue(event.translationY * 0.5); } }).onEnd(event => {
     if (Math.max(Math.abs(event.translationX), Math.abs(event.translationY)) < 35) { Animated.parallel([Animated.spring(factX, { toValue: 0, useNativeDriver: true }), Animated.spring(factY, { toValue: 0, useNativeDriver: true })]).start(); return; }
     const horizontal = Math.abs(event.translationX) >= Math.abs(event.translationY);
     const signed = horizontal ? event.translationX : event.translationY;
@@ -118,17 +126,19 @@ export function PersonalPage({ today, addingEvent, closeEvent }: { today: Date; 
   const selectedEvents = data.events.filter(e => occurs(e, selected));
   const upcoming = useMemo(() => data.events.map(event => ({ event, date: nextOccurrence(event, today) })).filter((item): item is { event: PersonalEvent; date: Date } => item.date !== null).sort((a, b) => a.date.getTime() - b.date.getTime())[0], [data.events, today]);
   const close = () => { setEditor(null); setEditId(undefined); closeEvent(); };
-  const editEvent = (event: PersonalEvent) => { setEditor('event'); setEditId(event.id); setTitle(event.title); setKind(event.kind); const date = fromKey(event.date); setEventDate(date); setEditMonth(new Date(date.getFullYear(), date.getMonth(), 1)); setDateOpen(false); };
-  const editGoal = (goal?: Goal) => { setEditor('goal'); setEditId(goal?.id); setTitle(goal?.title ?? ''); };
+  const editEvent = (event: PersonalEvent) => { sound('tap'); setEditor('event'); setEditId(event.id); setTitle(event.title); setKind(event.kind); const date = fromKey(event.date); setEventDate(date); setEditMonth(new Date(date.getFullYear(), date.getMonth(), 1)); setDateOpen(false); };
+  const editGoal = (goal?: Goal) => { sound('tap'); setEditor('goal'); setEditId(goal?.id); setTitle(goal?.title ?? ''); };
   const save = () => {
     const name = title.trim(); if (!name) return;
+    sound('done');
     if (editor === 'event') setData(prev => ({ ...prev, events: editId ? prev.events.map(e => e.id === editId ? { ...e, title: name, kind, date: key(eventDate) } : e) : [...prev.events, { id: newId(), title: name, kind, date: key(eventDate) }] }));
     else setData(prev => ({ ...prev, goals: editId ? prev.goals.map(g => g.id === editId ? { ...g, title: name } : g) : [...prev.goals, { id: newId(), title: name, done: false }] }));
     close();
   };
-  const remove = () => { if (!editId) return; setData(prev => editor === 'event' ? { ...prev, events: prev.events.filter(e => e.id !== editId) } : { ...prev, goals: prev.goals.filter(g => g.id !== editId) }); close(); };
+  const remove = () => { if (!editId) return; sound('tap'); setData(prev => editor === 'event' ? { ...prev, events: prev.events.filter(e => e.id !== editId) } : { ...prev, goals: prev.goals.filter(g => g.id !== editId) }); close(); };
   return <>
-    <ScrollView scrollEnabled={!scrollingGoals} style={{ flex: 1 }} contentContainerStyle={s.page} showsVerticalScrollIndicator={false}>
+    <GestureDetector gesture={pageScroll}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={s.page} showsVerticalScrollIndicator={false}>
       <Text style={s.title}>Personal</Text>
       {status !== 'ready' ? <Text style={s.muted}>{status === 'loading' ? 'Loading your page…' : 'Couldn’t load your personal entries. Reopen the app to try again.'}</Text> : <>
         {saveError && <Text style={{ color: '#AC5353' }}>Couldn’t save your changes on this device.</Text>}
@@ -140,25 +150,31 @@ export function PersonalPage({ today, addingEvent, closeEvent }: { today: Date; 
           {selectedEvents.length ? selectedEvents.map(event => <Pressable key={event.id} onPress={() => editEvent(event)} style={s.eventRow}><Icon kind={event.kind} size={19} /><Text style={[s.itemTitle, { flex: 1 }]}>{event.title}</Text><Text style={s.muted}>{event.kind}</Text></Pressable>) : <Text style={s.muted}>No events on this day.</Text>}
         </View>
         <View style={s.headingRow}><Text style={s.section}>Personal goals</Text><Pressable accessibilityRole="button" accessibilityLabel="Add personal goal" onPress={() => editGoal()} style={s.goalPlus}><Text style={s.plusText}>+</Text></Pressable></View>
-        <View style={s.goalTabs} accessibilityRole="tablist">{[false, true].map(done => <Pressable key={String(done)} accessibilityRole="tab" accessibilityState={{ selected: goalTab === done }} onPress={() => setGoalTab(done)} style={[s.goalTab, goalTab === done && s.goalTabSelected]}><Text style={[s.goalTabText, goalTab === done && s.goalTabTextSelected]}>{done ? 'Done' : 'Active'}</Text></Pressable>)}</View>
-        {(() => { const done = goalTab; const goals = data.goals.filter(g => g.done === done); return <View style={[s.card, { marginBottom: 10 }]}>{goals.length ? <NativeViewGestureHandler disallowInterruption><ScrollView style={{ maxHeight: 190 }} nestedScrollEnabled showsVerticalScrollIndicator keyboardShouldPersistTaps="handled" onTouchStart={() => setScrollingGoals(true)} onTouchEnd={() => setScrollingGoals(false)} onTouchCancel={() => setScrollingGoals(false)}>{goals.map(goal => <View key={goal.id} style={s.goalRow}><Pressable accessibilityRole="checkbox" accessibilityLabel={goal.title} accessibilityState={{ checked: goal.done }} onPress={() => setData(prev => ({ ...prev, goals: prev.goals.map(g => g.id === goal.id ? { ...g, done: !g.done } : g) }))} style={s.check}><Svg width={22} height={22} viewBox="0 0 22 22"><Circle cx={11} cy={11} r={9} fill={done ? '#719F98' : 'none'} stroke={done ? '#719F98' : '#BDBCB7'} strokeWidth={1.5} />{done && <Path d="m6.5 11 3 3 6-6" fill="none" stroke="white" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />}</Svg></Pressable><Text style={[s.itemTitle, { flex: 1 }, done && { color: '#8B8A87' }]}>{goal.title}</Text><GoalMenuButton goal={goal} onOpen={(x, y) => setGoalMenu({ goal, x, y })} /></View>)}</ScrollView></NativeViewGestureHandler> : <Text style={s.muted}>{done ? 'Completed goals appear here.' : 'Add a goal to get started.'}</Text>}</View>; })()}
+        <View style={s.goalTabs} accessibilityRole="tablist">{[false, true].map(done => <Pressable key={String(done)} accessibilityRole="tab" accessibilityState={{ selected: goalTab === done }} onPress={() => { if (goalTab !== done) sound('tap'); setGoalTab(done); }} style={[s.goalTab, goalTab === done && s.goalTabSelected]}><Text style={[s.goalTabText, goalTab === done && s.goalTabTextSelected]}>{done ? 'Done' : 'Active'}</Text></Pressable>)}</View>
+        {(() => { const done = goalTab; const goals = data.goals.filter(g => g.done === done); return <View style={[s.card, { marginBottom: 10 }]}>{goals.length ? <GestureDetector gesture={goalsScroll}>
+          <ScrollView key={String(done)} style={{ maxHeight: 190 }} nestedScrollEnabled={false}
+            overScrollMode="never" showsVerticalScrollIndicator keyboardShouldPersistTaps="handled">
+            {goals.map(goal => <View key={goal.id} style={s.goalRow}><Pressable accessibilityRole="checkbox" accessibilityLabel={goal.title} accessibilityState={{ checked: goal.done }} onPress={() => { sound(done ? 'tap' : 'done'); setData(prev => ({ ...prev, goals: prev.goals.map(g => g.id === goal.id ? { ...g, done: !g.done } : g) })); }} style={s.check}><Svg width={22} height={22} viewBox="0 0 22 22"><Circle cx={11} cy={11} r={9} fill={done ? '#719F98' : 'none'} stroke={done ? '#719F98' : '#BDBCB7'} strokeWidth={1.5} />{done && <Path d="m6.5 11 3 3 6-6" fill="none" stroke="white" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />}</Svg></Pressable><Text style={[s.itemTitle, { flex: 1 }, done && { color: '#8B8A87' }]}>{goal.title}</Text><GoalMenuButton goal={goal} onOpen={(x, y) => { sound('tap'); setGoalMenu({ goal, x, y }); }} /></View>)}
+          </ScrollView>
+        </GestureDetector> : <Text style={s.muted}>{done ? 'Completed goals appear here.' : 'Add a goal to get started.'}</Text>}</View>; })()}
         <GestureDetector gesture={factGesture}><Animated.View style={[s.card, s.fact, { opacity: factMotion.interpolate({ inputRange: [-0.3, 0, 1], outputRange: [0, 1, 0] }), transform: [{ translateX: factX }, { translateY: factY }, { scale: factMotion.interpolate({ inputRange: [-0.3, 0, 1], outputRange: [0.98, 1, 0.96] }) }] }]}>
           <Svg width={30} height={30} viewBox="0 0 30 30" fill="none"><Path d="M15 4.5c4.2 0 7.3 3.1 7.3 7 0 2.4-1 4.3-2.8 5.8-.9.8-1.4 1.6-1.4 2.7h-6.2c0-1.1-.5-1.9-1.4-2.7-1.8-1.5-2.8-3.4-2.8-5.8 0-3.9 3.1-7 7.3-7ZM12 23h6m-5 2.5h4M15 1.5v1M3.5 10.5h1.7M24.8 10.5h1.7M5.8 3.8l1.3 1.3M24.2 3.8l-1.3 1.3" stroke="#C5963C" strokeWidth={1.65} strokeLinecap="round" strokeLinejoin="round" /><Path d="M12.5 12.5 15 15l2.5-2.5M15 15v5" stroke="#C5963C" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" /></Svg>
           <View style={{ flex: 1 }}><Text style={s.smallHeading}>Healthy fact</Text><Text style={s.factText}>{healthyFacts[factIndex].text}</Text><Text accessibilityRole="link" onPress={() => { Linking.openURL(healthyFacts[factIndex].source).catch(() => {}); }} style={s.factSource}>Source ↗</Text></View><Pressable accessibilityLabel="Next healthy fact" onPress={() => changeFact(1, -1, 0)}><Text style={s.arrow}>›</Text></Pressable>
         </Animated.View></GestureDetector>
       </>}
     </ScrollView>
+    </GestureDetector>
     <Modal visible={!!goalMenu} transparent animationType="fade" onRequestClose={() => setGoalMenu(undefined)} statusBarTranslucent>
       <View style={{ flex: 1 }}><Pressable accessibilityLabel="Close menu" style={StyleSheet.absoluteFill} onPress={() => setGoalMenu(undefined)} />
         {goalMenu && <View style={[s.goalMenu, { top: goalMenu.y, right: goalMenu.x }]}>
           <Pressable style={s.goalMenuItem} onPress={() => { const goal = goalMenu.goal; setGoalMenu(undefined); editGoal(goal); }}><Svg width={18} height={18} viewBox="0 0 20 20" fill="none"><Path d="m4 13.9-.7 3 3-.7L16.1 6.4a1.7 1.7 0 0 0-2.4-2.4L4 13.9ZM12.7 5l2.4 2.4" stroke="#383835" strokeWidth={1.45} strokeLinejoin="round" /></Svg><Text style={s.goalMenuText}>Edit</Text></Pressable>
-          <View style={s.menuDivider} /><Pressable style={s.goalMenuItem} onPress={() => { const id = goalMenu.goal.id; setData(prev => ({ ...prev, goals: prev.goals.filter(goal => goal.id !== id) })); setGoalMenu(undefined); }}><Svg width={18} height={18} viewBox="0 0 20 20" fill="none"><Path d="M4.5 5.5h11M8 3.5h4m-6 2 1 10.5h6l1-10.5M8.5 8v5.5m3-5.5v5.5" stroke="#A65A59" strokeWidth={1.45} strokeLinecap="round" strokeLinejoin="round" /></Svg><Text style={[s.goalMenuText, { color: '#A65A59' }]}>Delete</Text></Pressable>
+          <View style={s.menuDivider} /><Pressable style={s.goalMenuItem} onPress={() => { sound('tap'); const id = goalMenu.goal.id; setData(prev => ({ ...prev, goals: prev.goals.filter(goal => goal.id !== id) })); setGoalMenu(undefined); }}><Svg width={18} height={18} viewBox="0 0 20 20" fill="none"><Path d="M4.5 5.5h11M8 3.5h4m-6 2 1 10.5h6l1-10.5M8.5 8v5.5m3-5.5v5.5" stroke="#A65A59" strokeWidth={1.45} strokeLinecap="round" strokeLinejoin="round" /></Svg><Text style={[s.goalMenuText, { color: '#A65A59' }]}>Delete</Text></Pressable>
         </View>}
       </View>
     </Modal>
     <Modal visible={editor !== null} transparent animationType="slide" onRequestClose={close}><KeyboardAvoidingView behavior="height" style={s.backdrop}><Pressable style={StyleSheet.absoluteFill} onPress={close} /><View style={s.sheet}><View style={s.sheetHeader}><Text style={s.section}>{editor === 'event' ? (editId ? 'Edit event' : 'New event') : (editId ? 'Edit goal' : 'New goal')}</Text><Pressable accessibilityLabel="Close" onPress={close}><Text style={s.close}>×</Text></Pressable></View><ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled>
       <TextInput value={title} onChangeText={setTitle} maxLength={100} placeholder={editor === 'event' ? 'Event name' : 'Your goal'} placeholderTextColor="#A5A49F" style={s.input} />
-      {editor === 'event' && <><Text style={s.formLabel}>Type</Text><View style={s.kindGrid}>{kinds.map(k => <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: kind === k }} onPress={() => setKind(k)} style={[s.kindChip, kind === k && { backgroundColor: kindColor[k] + '22', borderColor: kindColor[k] }]}><Icon kind={k} size={16} /><Text style={s.kindText}>{k}</Text></Pressable>)}</View><Text style={s.recurrence}>{kind === 'Birthday' || kind === 'Holiday' ? 'Repeats every year' : 'One-time event'}</Text><Pressable style={s.dateButton} onPress={() => setDateOpen(!dateOpen)}><Text style={s.itemTitle}>Date</Text><Text style={s.muted}>{eventDate.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}  ▾</Text></Pressable>{dateOpen && <Calendar month={editMonth} setMonth={setEditMonth} selected={eventDate} setSelected={d => { setEventDate(d); setDateOpen(false); }} minimum={minimum} />}</>}
+      {editor === 'event' && <><Text style={s.formLabel}>Type</Text><View style={s.kindGrid}>{kinds.map(k => <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: kind === k }} onPress={() => { sound('tick'); setKind(k); }} style={[s.kindChip, kind === k && { backgroundColor: kindColor[k] + '22', borderColor: kindColor[k] }]}><Icon kind={k} size={16} /><Text style={s.kindText}>{k}</Text></Pressable>)}</View><Text style={s.recurrence}>{kind === 'Birthday' || kind === 'Holiday' ? 'Repeats every year' : 'One-time event'}</Text><Pressable style={s.dateButton} onPress={() => { sound('tick'); setDateOpen(!dateOpen); }}><Text style={s.itemTitle}>Date</Text><Text style={s.muted}>{eventDate.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}  ▾</Text></Pressable>{dateOpen && <Calendar month={editMonth} setMonth={setEditMonth} selected={eventDate} setSelected={d => { setEventDate(d); setDateOpen(false); }} minimum={minimum} />}</>}
       <Pressable disabled={!title.trim() || status !== 'ready'} style={[s.save, (!title.trim() || status !== 'ready') && { opacity: 0.4 }]} onPress={save}><Text style={s.saveText}>{editId ? 'Save changes' : editor === 'event' ? 'Add event' : 'Add goal'}</Text></Pressable>{editId && editor === 'event' && <Pressable style={s.delete} onPress={remove}><Text style={s.deleteText}>Delete {editor}</Text></Pressable>}
     </ScrollView></View></KeyboardAvoidingView></Modal>
   </>;
