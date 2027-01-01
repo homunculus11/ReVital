@@ -180,35 +180,37 @@ function AppIcon({
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       {name === 'home' && (
-        <>
-          <Path d="M3.7 10.5 12 3.6l8.3 6.9" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
-          <Path d="M5.8 9.3v8.4a1.8 1.8 0 0 0 1.8 1.8h8.8a1.8 1.8 0 0 0 1.8-1.8V9.3M10 19.5v-5.6h4v5.6" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
-        </>
+        <Path
+          d="M3.9 11.1Q3.9 9.8 5 8.9L10.4 4.4Q12 3.1 13.6 4.4L19 8.9Q20.1 9.8 20.1 11.1V17.5Q20.1 20.3 17.3 20.3H14.4V15.6A2.4 2.4 0 0 0 9.6 15.6V20.3H6.7Q3.9 20.3 3.9 17.5Z"
+          stroke={color} strokeWidth={strokeWidth} strokeLinejoin="round"
+        />
       )}
       {name === 'plan' && (
         <>
-          <Circle cx="12" cy="12" r="8.5" stroke={color} strokeWidth={strokeWidth} />
-          <Path d="M8.6 9.2v1.5M15.4 9.2v1.5" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
-          <Path d="M8.6 14.2a4 4 0 0 0 6.8 0" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+          <Circle cx={12} cy={12} r={8.6} stroke={color} strokeWidth={strokeWidth} />
+          <Circle cx={8.9} cy={10.1} r={1.05} fill={color} />
+          <Circle cx={15.1} cy={10.1} r={1.05} fill={color} />
+          <Path d="M8.3 14Q12 18.4 15.7 14" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
         </>
       )}
       {name === 'track' && (
         <>
-          <Path d="M12 3.4C10.1 6.2 6 10.1 6 14.2a6 6 0 0 0 12 0c0-4.1-4.1-8-6-10.8Z" stroke={color} strokeWidth={strokeWidth} strokeLinejoin="round" />
-          <Path d="M9.2 15.2a2.9 2.9 0 0 0 2.8 2.1" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+          <Path d="M11.4 3.9Q12 3.1 12.6 3.9C15 6.9 18.8 10.5 18.8 14A6.8 6.8 0 1 1 5.2 14C5.2 10.5 9 6.9 11.4 3.9Z"
+            stroke={color} strokeWidth={strokeWidth} strokeLinejoin="round" />
+          <Path d="M8.7 14.2Q9 16.8 11.5 17.3" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
         </>
       )}
       {name === 'progress' && (
         <>
-          <Circle cx="12" cy="7.6" r="3.4" stroke={color} strokeWidth={strokeWidth} />
-          <Path d="M4.8 20v-1.2a7.2 7.2 0 0 1 14.4 0V20" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+          <Circle cx={12} cy={7.1} r={3.65} stroke={color} strokeWidth={strokeWidth} />
+          <Path d="M4.3 20.3C4.3 16.1 7.6 13.7 12 13.7S19.7 16.1 19.7 20.3"
+            stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
         </>
       )}
       {name === 'settings' && (
         <>
-          <Path d="M3 7h3m6 0h9M3 17h9m6 0h3" stroke={ink} strokeWidth={1.8} strokeLinecap="round" />
-          <Circle cx={9} cy={7} r={3} stroke={ink} strokeWidth={1.8} />
-          <Circle cx={15} cy={17} r={3} stroke={ink} strokeWidth={1.8} />
+          <Path d="M19.63 9.96L21.68 10.47A9.8 9.8 0 0 1 21.68 13.53L19.63 14.04A7.9 7.9 0 0 1 18.84 15.95L19.93 17.76A9.8 9.8 0 0 1 17.76 19.93L15.95 18.84A7.9 7.9 0 0 1 14.04 19.63L13.53 21.68A9.8 9.8 0 0 1 10.47 21.68L9.96 19.63A7.9 7.9 0 0 1 8.05 18.84L6.24 19.93A9.8 9.8 0 0 1 4.07 17.76L5.16 15.95A7.9 7.9 0 0 1 4.37 14.04L2.32 13.53A9.8 9.8 0 0 1 2.32 10.47L4.37 9.96A7.9 7.9 0 0 1 5.16 8.05L4.07 6.24A9.8 9.8 0 0 1 6.24 4.07L8.05 5.16A7.9 7.9 0 0 1 9.96 4.37L10.47 2.32A9.8 9.8 0 0 1 13.53 2.32L14.04 4.37A7.9 7.9 0 0 1 15.95 5.16L17.76 4.07A9.8 9.8 0 0 1 19.93 6.24L18.84 8.05A7.9 7.9 0 0 1 19.63 9.96Z" stroke={ink} strokeWidth={1.75} strokeLinejoin="round" />
+          <Circle cx={12} cy={12} r={3.35} stroke={ink} strokeWidth={1.75} />
         </>
       )}
     </Svg>
@@ -1329,9 +1331,9 @@ function ReVital({ cleared, onClear }: { cleared: boolean; onClear: () => void }
                     <Text style={[styles.settingsCategory, { color: '#AB4949' }]}>{busy === 'clear' ? 'Clearing...' : 'Clear User Data'}</Text>
                   </Pressable>
                 </View>
-                <Text style={styles.settingsDescription}>
-                  {water.status === 'error' || wellbeingStorage === 'error' ? 'Reopen ReVital to load your data before exporting.' : 'Choose a folder to save a copy of your data, including private tracker entries. The file is unencrypted.'}
-                </Text>
+                {(water.status === 'error' || wellbeingStorage === 'error') && (
+                  <Text style={styles.settingsDescription}>Reopen ReVital to load your data before exporting.</Text>
+                )}
               </>
             ) : (
               <>
