@@ -46,9 +46,9 @@ type IconName = 'home' | 'plan' | 'track' | 'progress' | 'settings';
 type TabName = 'home' | 'plan' | 'track' | 'progress';
 type Task = { id: string; title: string; completed: boolean; date: string; time?: string; kind?: 'daily' | 'deadline' };
 type WellbeingEntry = Record<string, number>;
-type ExtraKind = 'sleep' | 'medication' | 'period' | 'sex' | 'screenTime';
+type ExtraKind = 'sleep' | 'medication' | 'period' | 'sex' | 'screenTime' | 'studying';
 type CategoryKind = 'mood' | 'workout' | 'water' | ExtraKind;
-const allCategories: CategoryKind[] = ['mood', 'sleep', 'water', 'workout', 'medication', 'period', 'sex', 'screenTime'];
+const allCategories: CategoryKind[] = ['mood', 'sleep', 'water', 'workout', 'medication', 'period', 'sex', 'screenTime', 'studying'];
 const defaultCategories: CategoryKind[] = ['mood', 'sleep', 'water', 'workout'];
 
 const medicationIcon = 'M7.3 16.7a4 4 0 0 1 0-5.7l3.7-3.7a4 4 0 0 1 5.7 5.7L13 16.7a4 4 0 0 1-5.7 0ZM9.2 9.2l5.6 5.6';
@@ -62,6 +62,7 @@ const categoryIcons: Record<CategoryKind, string> = {
   medication: medicationIcon,
   period: periodIcon,
   sex: sexIcon,
+  studying: 'M3.5 5.5c3-1 5.5-.5 8.5 1.5 3-2 5.5-2.5 8.5-1.5v12c-3-1-5.5-.5-8.5 1.5-3-2-5.5-2.5-8.5-1.5ZM12 7v12',
   screenTime: 'M8 3.5h8a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2ZM10 6h4M11 17.7h2',
 };
 const sleepShades = ['#E6E1F0', '#D7D0E8', '#C8BEDF', '#B7AAD4', '#A595C9', '#917EBB', '#7D69AD', '#69579C', '#57458B'];
@@ -106,6 +107,7 @@ const extraCategories: Record<ExtraKind, { title: string; color: string; prompt:
     { label: 'Yes', icon: sexIcon },
     { label: 'No', icon: sexIcon, negated: true },
   ] },
+  studying: { title: 'Studying', color: '#7284B5', prompt: 'How long did you study?', options: [] },
   screenTime: { title: 'Screen time', color: '#E0524D', prompt: 'How much time did you spend on screens?', options: [] },
 };
 
@@ -175,8 +177,8 @@ function AppIcon({
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       {name === 'home' && (
         <>
-          <Path d="M3.5 10.8 12 3.8l8.5 7" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
-          <Path d="M5.8 9.7v9.8h12.4V9.7M9.5 19.5v-5.7h5v5.7" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M3.7 10.5 12 3.6l8.3 6.9" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+          <Path d="M5.8 9.3v8.4a1.8 1.8 0 0 0 1.8 1.8h8.8a1.8 1.8 0 0 0 1.8-1.8V9.3M10 19.5v-5.6h4v5.6" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
         </>
       )}
       {name === 'plan' && (
@@ -622,11 +624,12 @@ function DateSelector({ selectedDate, onSelect }: { selectedDate: Date; onSelect
   );
 }
 
-function DurationSlider({ kind, value, onChange }: { kind: 'sleep' | 'screenTime'; value: number | undefined; onChange: (value: number | null) => void }) {
-  const isScreenTime = kind === 'screenTime';
+function DurationSlider({ kind, value, onChange }: { kind: 'sleep' | 'screenTime' | 'studying'; value: number | undefined; onChange: (value: number | null) => void }) {
+  const isScreenTime = kind !== 'sleep';
+  const isStudying = kind === 'studying';
   const maximum = isScreenTime ? 24 : 16;
   const step = isScreenTime ? 0.5 : 1;
-  const color = isScreenTime ? '#E0524D' : '#8175A9';
+  const color = isStudying ? '#7284B5' : isScreenTime ? '#E0524D' : '#8175A9';
   const formatValue = (hours: number) => isScreenTime ? durationLabel(hours) : sleepLabel(hours);
   const [width, setWidth] = useState(0);
   const [preview, setPreview] = useState<number | undefined>(value !== undefined && value <= maximum ? value : undefined);
@@ -662,12 +665,12 @@ function DurationSlider({ kind, value, onChange }: { kind: 'sleep' | 'screenTime
     <View style={styles.sleepSliderContainer}>
       <View style={styles.sleepSliderHeader}>
         <Text style={styles.sleepSliderValue}>{current === undefined ? (value === undefined ? 'Select hours' : formatValue(value)) : formatValue(current)}</Text>
-        {value !== undefined && <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${isScreenTime ? 'screen time' : 'sleep'} entry`} onPress={() => { setPreview(undefined); onChange(null); }}><Text style={[styles.sleepClear, { color }]}>Clear</Text></Pressable>}
+        {value !== undefined && <Pressable accessibilityRole="button" accessibilityLabel={`Clear ${isStudying ? 'studying' : isScreenTime ? 'screen time' : 'sleep'} entry`} onPress={() => { setPreview(undefined); onChange(null); }}><Text style={[styles.sleepClear, { color }]}>Clear</Text></Pressable>}
       </View>
       <GestureDetector gesture={Gesture.Exclusive(pan, tap)}>
         <View
           accessibilityRole="adjustable"
-          accessibilityLabel={isScreenTime ? 'Screen time' : 'Hours slept'}
+          accessibilityLabel={isStudying ? 'Study time' : isScreenTime ? 'Screen time' : 'Hours slept'}
           accessibilityValue={{ min: 0, max: maximum, now: current, text: current === undefined ? 'Not set' : formatValue(current) }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={event => {
@@ -821,13 +824,13 @@ function WellbeingCard({
         </>
       )}
       {kind === 'water' && section === 'wellbeing' && <WaterSlider key={selectedKey} value={entry ?? 0} goal={waterGoal} onChange={value => onChange?.(selectedKey, value)} />}
-      {(kind === 'sleep' || kind === 'screenTime') && (
+      {(kind === 'sleep' || kind === 'screenTime' || kind === 'studying') && (
         <>
-          <Text style={styles.wellbeingPrompt}>{kind === 'sleep' ? 'How many hours did you sleep?' : extraCategories.screenTime.prompt}</Text>
+          <Text style={styles.wellbeingPrompt}>{kind === 'sleep' ? 'How many hours did you sleep?' : extraCategories[kind].prompt}</Text>
           <DurationSlider key={selectedKey} kind={kind} value={entry} onChange={selectEntry} />
         </>
       )}
-      {extra && kind !== 'sleep' && kind !== 'screenTime' && (
+      {extra && kind !== 'sleep' && kind !== 'screenTime' && kind !== 'studying' && (
         <>
           <Text style={styles.wellbeingPrompt}>{extra.prompt}</Text>
           <View style={styles.workoutChoices}>
@@ -857,7 +860,7 @@ function WellbeingCard({
           <Text style={styles.wellbeingPrompt}>{todayEntry === undefined ? 'No workout recorded today' : `Today: ${todayEntry === 1 ? 'Yes' : todayEntry === 2 ? 'No' : 'Rest day'}`}</Text>
         )}
         {extra && (
-          <Text style={styles.wellbeingPrompt}>{todayEntry === undefined ? `No ${extra.title.toLowerCase()} entry today` : `Today: ${kind === 'sleep' ? sleepLabel(todayEntry) : kind === 'screenTime' ? durationLabel(todayEntry) : extra.options[todayEntry]?.label ?? 'Recorded'}`}</Text>
+          <Text style={styles.wellbeingPrompt}>{todayEntry === undefined ? `No ${extra.title.toLowerCase()} entry today` : `Today: ${kind === 'sleep' ? sleepLabel(todayEntry) : (kind === 'screenTime' || kind === 'studying') ? durationLabel(todayEntry) : extra.options[todayEntry]?.label ?? 'Recorded'}`}</Text>
         )}
       </ExpandableSection>
       {kind === 'water' && <Text style={styles.wellbeingPrompt}>Today: {Number(((todayEntry ?? 0) / (waterUnit === 'oz' ? 29.5735295625 : 1)).toFixed(waterUnit === 'oz' ? 2 : 0))} {waterUnit}</Text>}
@@ -973,7 +976,7 @@ export default function App() {
   const [tasks, setTasks] = useState<Task[]>(starterTasks);
   const [moodEntries, setMoodEntries] = useState<WellbeingEntry>({});
   const [workoutEntries, setWorkoutEntries] = useState<WellbeingEntry>({});
-  const [extraEntries, setExtraEntries] = useState<Record<ExtraKind, WellbeingEntry>>({ sleep: {}, medication: {}, period: {}, sex: {}, screenTime: {} });
+  const [extraEntries, setExtraEntries] = useState<Record<ExtraKind, WellbeingEntry>>({ sleep: {}, medication: {}, period: {}, sex: {}, screenTime: {}, studying: {} });
   const water = useWater();
   const [pickingDrink, setPickingDrink] = useState(false);
   const [addingPersonalEvent, setAddingPersonalEvent] = useState(false);
@@ -1062,6 +1065,7 @@ export default function App() {
           period: saved.extra?.period ?? {},
           sex: saved.extra?.sex ?? {},
           screenTime: saved.extra?.screenTime ?? {},
+          studying: saved.extra?.studying ?? {},
         });
         if (Array.isArray(saved.categories)) {
           const categories = saved.categories.filter((kind): kind is CategoryKind => allCategories.includes(kind));

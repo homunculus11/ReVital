@@ -1,8 +1,8 @@
 # ReVital
 
-ReVital is a personal productivity app prototype for Android, built with React Native and Expo. Version **0.4.3** adds editing and deletion for custom drinks.
+ReVital is a personal productivity app prototype for Android, built with React Native and Expo. Version **0.5.0** adds the Personal page, a Studying tracker, and healthy facts.
 
-## 0.4.3 prototype
+## 0.5.0 prototype
 
 - Premium black, white, and neutral gray palette
 - Josefin Sans typography
@@ -18,16 +18,17 @@ ReVital is a personal productivity app prototype for Android, built with React N
 - The task menu closes when tapping outside it, changing dates, or switching pages
 - Task count is derived from the selected day's task list
 - Date selection moves with a smooth animation
-- Record mood, workout, sleep, medication, period, sex and screen time in Tracker
+- Record mood, workout, sleep, medication, period, sex, screen time and studying in Tracker
 - View calendar history and edit previous entries in Wellbeing
 - Choose Wellbeing categories and their display order in Settings
-- Animated bottom navigation for Home, Wellbeing, Track, and Progress
+- Animated bottom navigation for Home, Wellbeing, Water, and Personal
 - Log drinks with estimated water content, manual amounts, and quick serving sizes
 - Create custom drinks in any category with a name, water percentage, and icon, then hold a custom drink to edit or delete it
 - Set a daily water goal in ml or US fluid ounces and watch the animated glass fill
 - View water progress in the Wellbeing calendar
 - Use Personal to keep an event calendar and track goals to accomplish or already accomplished
 - Birthdays and holidays repeat annually, while other personal events occur once
+- Swipe through 250 healthy facts with source links
 - Personal entries are saved locally on the device
 
 Tasks and deadlines are held in memory and reset when the app restarts. Wellbeing entries, category choices, water logs, the water goal, personal events, and personal goals are stored locally. Reminders are not implemented yet.
