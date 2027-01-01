@@ -1,9 +1,9 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { keys, readRecord, saveRecord } from './userData';
 import { useAudioPlayer, setAudioModeAsync, setIsAudioActiveAsync } from 'expo-audio';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 type Cue = 'tick' | 'tap' | 'done' | 'swipe' | 'pour';
-const preference = 'revital.soundEffects.v1';
+const preference = keys.sound;
 export const SoundContext = createContext<(cue: Cue) => void>(() => {});
 export const useSound = () => useContext(SoundContext);
 
@@ -20,7 +20,7 @@ export function useAppSounds() {
   const muted = useRef(false);
   useEffect(() => {
     let live = true;
-    AsyncStorage.getItem(preference).then(value => {
+    readRecord(preference).then(value => {
       if (live) setEnabled(current => current ?? value !== 'off');
     }).catch(() => { if (live) setEnabled(current => current ?? true); });
     // Request transient focus on Android. Without it Expo Go stayed ready but never played.
@@ -57,7 +57,7 @@ export function useAppSounds() {
     setEnabled(next);
     if (next) void trigger('done');
     else Object.values(players).forEach(player => player.pause());
-    AsyncStorage.setItem(preference, next ? 'on' : 'off').catch(console.warn);
+    saveRecord(preference, next ? 'on' : 'off').catch(console.warn);
   };
 
   return { enabled, toggle, play };

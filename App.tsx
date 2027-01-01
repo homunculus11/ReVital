@@ -1,7 +1,7 @@
 import 'react-native-gesture-handler';
 import { SoundContext, useAppSounds, useSound } from './useSoundEffect';
 import { centeredText, Chevron } from './Alignment';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { keys, readRecord, saveRecord, clearRecords, exportRecords } from './userData';
 import { WaterPage, useWater } from './Water';
 import { PersonalPage } from './Personal';
 import { useFonts } from 'expo-font';
@@ -16,6 +16,7 @@ import {
 import {
   Animated,
   AppState,
+  Alert,
   BackHandler,
   Easing,
   KeyboardAvoidingView,
@@ -205,8 +206,9 @@ function AppIcon({
       )}
       {name === 'settings' && (
         <>
-          <Path d="m9.6 4-.5 2a7.1 7.1 0 0 0-1.8 1l-2-.6-1.8 3.1 1.5 1.5a7.5 7.5 0 0 0 0 2l-1.5 1.5 1.8 3.1 2-.6a7.1 7.1 0 0 0 1.8 1l.5 2h4.8l.5-2a7.1 7.1 0 0 0 1.8-1l2 .6 1.8-3.1-1.5-1.5a7.5 7.5 0 0 0 0-2l1.5-1.5-1.8-3.1-2 .6a7.1 7.1 0 0 0-1.8-1l-.5-2H9.6Z" stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
-          <Circle cx="12" cy="12" r="3.1" stroke={color} strokeWidth={1.5} />
+          <Path d="M3 7h3m6 0h9M3 17h9m6 0h3" stroke={ink} strokeWidth={1.8} strokeLinecap="round" />
+          <Circle cx={9} cy={7} r={3} stroke={ink} strokeWidth={1.8} />
+          <Circle cx={15} cy={17} r={3} stroke={ink} strokeWidth={1.8} />
         </>
       )}
     </Svg>
@@ -986,13 +988,19 @@ function BottomNavigation({
 }
 
 export default function App() {
+  const [generation, reset] = useState(0);
+  return <ReVital key={generation} cleared={generation > 0} onClear={() => reset(n => n + 1)} />;
+}
+
+function ReVital({ cleared, onClear }: { cleared: boolean; onClear: () => void }) {
+  const [busy, setBusy] = useState<'export' | 'clear' | null>(null);
   const { enabled, toggle, play: sound } = useAppSounds();
   const [activeTab, setActiveTab] = useState<TabName>('home');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsPage, setSettingsPage] = useState<'main' | 'wellbeing'>('main');
   const [homeSection, setHomeSection] = useState<'daily' | 'deadlines'>('daily');
   const [wellbeingSection, setWellbeingSection] = useState<'wellbeing' | 'tracker'>('wellbeing');
-  const [tasks, setTasks] = useState<Task[]>(starterTasks);
+  const [tasks, setTasks] = useState<Task[]>(cleared ? [] : starterTasks);
   const [moodEntries, setMoodEntries] = useState<WellbeingEntry>({});
   const [workoutEntries, setWorkoutEntries] = useState<WellbeingEntry>({});
   const [extraEntries, setExtraEntries] = useState<Record<ExtraKind, WellbeingEntry>>({ sleep: {}, medication: {}, period: {}, sex: {}, screenTime: {}, studying: {} });
@@ -1003,7 +1011,6 @@ export default function App() {
   const [enabledCategories, setEnabledCategories] = useState<CategoryKind[]>(defaultCategories);
   const [wellbeingStorage, setWellbeingStorage] = useState<'loading' | 'ready' | 'error'>('loading');
   const [wellbeingSaveError, setWellbeingSaveError] = useState(false);
-  const wellbeingSaveQueue = useRef<Promise<void>>(Promise.resolve());
   const [wellbeingToday, setWellbeingToday] = useState(getWellbeingToday);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -1066,7 +1073,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    AsyncStorage.getItem('revital.wellbeing.v1').then(raw => {
+    readRecord(keys.wellbeing).then(raw => {
       if (!active) return;
       if (raw) {
         const saved = JSON.parse(raw) as { version?: number; mood?: WellbeingEntry; workout?: WellbeingEntry; extra?: Partial<Record<ExtraKind, WellbeingEntry>>; categories?: unknown };
@@ -1101,9 +1108,7 @@ export default function App() {
   useEffect(() => {
     if (wellbeingStorage !== 'ready') return;
     const value = JSON.stringify({ version: 3, mood: moodEntries, workout: workoutEntries, extra: extraEntries, categories: enabledCategories });
-    wellbeingSaveQueue.current = wellbeingSaveQueue.current
-      .catch(() => {})
-      .then(() => AsyncStorage.setItem('revital.wellbeing.v1', value))
+    saveRecord(keys.wellbeing, value)
       .then(() => setWellbeingSaveError(false))
       .catch(() => { setWellbeingSaveError(true); });
   }, [moodEntries, workoutEntries, extraEntries, enabledCategories, wellbeingStorage]);
@@ -1111,12 +1116,48 @@ export default function App() {
   useEffect(() => {
     if (!settingsOpen) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (busy) return true;
       if (settingsPage === 'wellbeing') setSettingsPage('main');
       else setSettingsOpen(false);
       return true;
     });
     return () => subscription.remove();
-  }, [settingsOpen, settingsPage]);
+  }, [settingsOpen, settingsPage, busy]);
+
+  const exportData = async () => {
+    if (busy || enabled === undefined) return;
+    setBusy('export');
+    try {
+      const file = await exportRecords({
+        tasks, soundEffects: enabled, water: water.data,
+        wellbeing: { version: 3, mood: moodEntries, workout: workoutEntries, extra: extraEntries, categories: enabledCategories },
+      });
+      if (file) Alert.alert('Export complete', file + ' was saved in the folder you chose.');
+    } catch {
+      Alert.alert('Export failed', 'Check the folder permissions and available space, then try again.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const confirmClear = () => Alert.alert(
+    'Clear all user data?',
+    'This deletes tasks, deadlines, tracker history, drinks, events and goals from ReVital and resets your preferences. Exported files stay on your device. This cannot be undone.',
+    [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Clear all data', style: 'destructive', onPress: async () => {
+        setBusy('clear');
+        try {
+          await clearRecords();
+          onClear();
+          Alert.alert('User data cleared', 'Your preferences have been reset.');
+        } catch {
+          setBusy(null);
+          Alert.alert('Could not clear all data', 'Please try again.');
+        }
+      } },
+    ],
+  );
 
   const closeTaskModal = () => {
     setTaskModalMode('closed');
@@ -1246,7 +1287,7 @@ export default function App() {
         <View style={styles.topBar}>
           <View style={styles.brandLockup}>
             {settingsOpen && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => settingsPage === 'wellbeing' ? setSettingsPage('main') : setSettingsOpen(false)} style={styles.settingsBack}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Back" disabled={!!busy} onPress={() => settingsPage === 'wellbeing' ? setSettingsPage('main') : setSettingsOpen(false)} style={styles.settingsBack}>
                 <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
                   <Path d="m14.5 5-7 7 7 7" stroke={ink} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                 </Svg>
@@ -1256,33 +1297,42 @@ export default function App() {
           </View>
           {!settingsOpen && (
             <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => { sound('tap'); setMenu(null); setSettingsPage('main'); setSettingsOpen(true); }} style={styles.settingsButton}>
-              <AppIcon name="settings" size={21} />
+              <AppIcon name="settings" size={23} />
             </Pressable>
           )}
         </View>
 
         {settingsOpen ? (
-          <ScrollView contentContainerStyle={styles.settingsContent} showsVerticalScrollIndicator={false}>
+          <ScrollView pointerEvents={busy ? "none" : "auto"} contentContainerStyle={styles.settingsContent} showsVerticalScrollIndicator={false}>
             {settingsPage === 'main' ? (
-              <View style={styles.settingsList}>
-                <Pressable accessibilityRole="button" accessibilityLabel="Wellbeing settings" onPress={() => { sound('tap'); setSettingsPage('wellbeing'); }} style={styles.settingsRow}>
-                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-                    <Path d={categoryIcons.mood} stroke="#5987AC" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                  </Svg>
-                  <Text style={styles.settingsCategory}>Wellbeing</Text>
-                  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-                    <Path d="m9 5 7 7-7 7" stroke="#888782" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                  </Svg>
-                </Pressable>
-                <View style={[styles.settingsRow, styles.settingsRowLast]}>
-                  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-                    <Path d="M3 9h4l5-4v14l-5-4H3z M16 9q3 3 0 6 M19 6q6 6 0 12" stroke="#666661" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
-                  </Svg>
-                  <Text style={styles.settingsCategory}>Sound effects</Text>
-                  <Switch accessibilityLabel="Sound effects" disabled={enabled === undefined} value={enabled ?? true}
-                    trackColor={{ true: ink }} thumbColor="#fff" onValueChange={toggle} />
+              <>
+                <Text style={styles.settingsGroup}>Preferences</Text>
+                <View style={styles.settingsList}>
+                  <Pressable accessibilityRole="button" onPress={() => { sound('tap'); setSettingsPage('wellbeing'); }} style={styles.settingsRow}>
+                    <Text style={styles.settingsCategory}>Wellbeing</Text>
+                    <Chevron color="#888782" />
+                  </Pressable>
+                  <View style={[styles.settingsRow, styles.settingsRowLast]}>
+                    <Text style={styles.settingsCategory}>Sound effects</Text>
+                    <Switch accessibilityLabel="Sound effects" disabled={enabled === undefined || !!busy} value={enabled ?? true}
+                      trackColor={{ true: ink }} thumbColor="#fff" onValueChange={toggle} />
+                  </View>
                 </View>
-              </View>
+                <Text style={[styles.settingsGroup, { marginTop: 28 }]}>Your data</Text>
+                <View style={styles.settingsList}>
+                  <Pressable accessibilityRole="button" disabled={!!busy || enabled === undefined || water.status !== 'ready' || wellbeingStorage !== 'ready'}
+                    onPress={exportData} style={styles.settingsRow}>
+                    <Text style={styles.settingsCategory}>{busy === 'export' ? 'Exporting...' : 'Export User Data'}</Text>
+                    <Text style={styles.settingsFormat}>JSON</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" disabled={!!busy} onPress={confirmClear} style={[styles.settingsRow, styles.settingsRowLast]}>
+                    <Text style={[styles.settingsCategory, { color: '#AB4949' }]}>{busy === 'clear' ? 'Clearing...' : 'Clear User Data'}</Text>
+                  </Pressable>
+                </View>
+                <Text style={styles.settingsDescription}>
+                  {water.status === 'error' || wellbeingStorage === 'error' ? 'Reopen ReVital to load your data before exporting.' : 'Choose a folder to save a copy of your data, including private tracker entries. The file is unencrypted.'}
+                </Text>
+              </>
             ) : (
               <>
             <Text style={styles.settingsHeading}>Wellbeing categories</Text>
@@ -1304,9 +1354,6 @@ export default function App() {
                         onPress={() => { sound('tap'); setEnabledCategories(current => current.includes(kind) ? current.filter(item => item !== kind) : [...current, kind]); }}
                         style={[styles.settingsRow, index === allCategories.length - 1 && styles.settingsRowLast]}
                       >
-                        <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-                          <Path d={categoryIcons[kind]} stroke={details.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                        </Svg>
                         <Text style={styles.settingsCategory}>{details.title}</Text>
                         <Svg width={22} height={22} viewBox="0 0 22 22" fill="none">
                           <Circle cx="11" cy="11" r="9" fill={checked ? ink : 'transparent'} stroke={checked ? ink : '#BDBCB7'} strokeWidth="1.4" />
@@ -1648,6 +1695,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   settingsBack: { width: 32, height: 40, justifyContent: 'center', marginLeft: -4 },
+  settingsGroup: { fontFamily: 'JosefinSans_600SemiBold', fontSize: 17, color: ink, marginBottom: 12 },
+  settingsFormat: { ...centeredText(11), fontFamily: 'JosefinSans_500Medium', color: muted },
   settingsContent: { paddingHorizontal: 25, paddingTop: 28, paddingBottom: 36 },
   settingsHeading: { color: ink, fontSize: 20, fontFamily: 'JosefinSans_600SemiBold' },
   settingsDescription: { color: '#777671', fontSize: 13, lineHeight: 19, fontFamily: 'JosefinSans_400Regular', marginTop: 10, marginBottom: 20 },

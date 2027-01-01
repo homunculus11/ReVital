@@ -1,5 +1,5 @@
 import { centeredText, PlusMark } from './Alignment';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { keys, readRecord, saveRecord } from './userData';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSound } from './useSoundEffect';
@@ -82,7 +82,7 @@ function DrinkIcon({ drink }: { drink: Drink }) {
 
 type Log = { drink: Drink; ml: number; timestamp: number };
 type WaterData = { goal: number; unit: Unit; days: Record<string, Log[]>; adjustments?: Record<string, number>; customDrinks?: Record<string, Drink[]> };
-const storageKey = 'revital.water.v1';
+const storageKey = keys.water;
 const initial: WaterData = { goal: 2000, unit: 'ml', days: {} };
 const waterMl = (log: Log) => log.ml * log.drink.percent / 100;
 
@@ -294,10 +294,9 @@ export function useWater() {
   const [data, setData] = useState(initial);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [failed, setFailed] = useState(false);
-  const queue = useRef(Promise.resolve());
   useEffect(() => {
     let active = true;
-    AsyncStorage.getItem(storageKey).then(raw => {
+    readRecord(storageKey).then(raw => {
       if (!active) return;
       if (raw) {
         const saved = JSON.parse(raw);
@@ -309,7 +308,7 @@ export function useWater() {
   }, []);
   useEffect(() => {
     if (status !== 'ready') return;
-    queue.current = queue.current.then(() => AsyncStorage.setItem(storageKey, JSON.stringify(data)))
+    saveRecord(storageKey, JSON.stringify(data))
       .then(() => setFailed(false)).catch(() => setFailed(true));
   }, [data, status]);
   const totals = useMemo(() => {
